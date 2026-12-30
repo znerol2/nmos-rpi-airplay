@@ -92,5 +92,6 @@ def test_the_release_build_logs_in_before_it_pulls_its_build_image():
     assert job["permissions"].get("packages") == "read"
     runs = [step.get("run", "") for step in job["steps"]]
     login = next(i for i, run in enumerate(runs) if "docker login ghcr.io" in run)
+    assert "--password-stdin" in runs[login]
     pull = next(i for i, run in enumerate(runs) if '"$image"' in run)
     assert login < pull

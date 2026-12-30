@@ -94,9 +94,9 @@ The build needs the network for its pinned downloads and takes about 8 minutes. 
 container runs as root, so on Linux the files it writes belong to root. The version comes from the
 commit's `v*` tag, and is `local` when the commit has none.
 
-The tagged release workflow in `.github/workflows/` needs `release/build-image`. That file holds
-the digest of the build image, which the build-image workflow publishes after the first push to
-`main`. Until then, build the release locally, as above.
+The tagged release workflow in `.github/workflows/` builds in the image that `release/build-image`
+names by its digest. The build-image workflow publishes that image; after a change to
+`nmos/build/Dockerfile`, commit the new digest before you tag.
 
 To check a release from GitHub instead, download its files to a folder and run:
 

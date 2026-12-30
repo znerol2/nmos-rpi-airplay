@@ -56,7 +56,7 @@ def test_hidden_folders_hold_no_code_to_format(tmp_path):
 
 
 def python_files():
-    # A walk, not git: in a worktree the test container can't reach the repository's git folder.
+    # A walk, not git: the test container mounts a worktree without the repository's git folder.
     for folder, subfolders, names in os.walk(REPO):
         subfolders[:] = [s for s in subfolders if not s.startswith(".")]
         yield from (os.path.join(folder, n) for n in names if n.endswith(".py"))
