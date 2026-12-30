@@ -17,15 +17,7 @@ sets out the rules it follows.
 
 ## How it works
 
-```
-iPhone ──AirPlay──▶ shairport-sync ──▶ PipeWire graph ──▶ AES67 sender ──▶ multicast
-                                            │    ▲
-                    analog output ◀─────────┘    └────── AES67 receiver ◀── multicast
-                         (IS-08 picks AirPlay, the network or nothing)
-
-        ptp4l (PTP follower) ──▶ clock of the sender and the receiver
-        NMOS node (IS-04, IS-05, IS-08) ──HTTP on localhost──▶ adapter ──▶ sender, receiver, route
-```
+![The audio path: AirPlay from an iPhone, iPad or Mac reaches shairport-sync, then the PipeWire graph, which feeds the analog output and the AES67 sender; the AES67 receiver feeds the graph from the media network. ptp4l clocks the sender and the receiver, and the NMOS node sends changes over HTTP to the adapter](docs/how-it-works.png)
 
 - **AirPlay in.** shairport-sync and nqptp, a helper that reads the PTP clock that AirPlay 2 uses,
   receive AirPlay 2. The gateway appears in the AirPlay picker as `rpi3-airplay-<id>` or

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="960" viewBox="0 0 900 960">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#111"/>
+    </marker>
+    <style>
+      rect { fill: #fff; stroke: #111; stroke-width: 2.5; }
+      .wide { fill: #f4f4f4; }
+      line, path.l { stroke: #111; stroke-width: 2.5; fill: none; marker-end: url(#a); }
+      text { font-family: Helvetica, Arial, sans-serif; fill: #111; text-anchor: middle; }
+      .t { font-size: 28px; }
+      .s { font-size: 20px; fill: #555; }
+      .h { font-size: 22px; font-weight: bold; text-anchor: start; fill: #555; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="900" height="960" style="fill:#fff;stroke:none"/>
+
+  <text class="h" x="60" y="34">Audio</text>
+  <rect x="60" y="50" width="340" height="64" rx="14"/>
+  <text class="t" x="230" y="92">iPhone, iPad or Mac</text>
+
+  <line x1="230" y1="114" x2="230" y2="166"/>
+  <text class="s" x="290" y="146">AirPlay</text>
+
+  <rect x="60" y="170" width="340" height="84" rx="14"/>
+  <text class="t" x="230" y="210">shairport-sync</text>
+  <text class="s" x="230" y="238">with nqptp</text>
+
+  <rect x="500" y="170" width="340" height="84" rx="14"/>
+  <text class="t" x="670" y="210">Analog output</text>
+  <text class="s" x="670" y="238">IS-08: AirPlay, network or nothing</text>
+
+  <line x1="230" y1="254" x2="230" y2="306"/>
+  <line x1="670" y1="310" x2="670" y2="258"/>
+
+  <rect class="wide" x="60" y="310" width="780" height="70" rx="14"/>
+  <text class="t" x="450" y="355">PipeWire graph</text>
+
+  <line x1="230" y1="380" x2="230" y2="432"/>
+  <line x1="670" y1="436" x2="670" y2="384"/>
+
+  <rect x="60" y="436" width="340" height="70" rx="14"/>
+  <text class="t" x="230" y="481">AES67 sender</text>
+  <rect x="500" y="436" width="340" height="70" rx="14"/>
+  <text class="t" x="670" y="481">AES67 receiver</text>
+
+  <line x1="230" y1="506" x2="230" y2="558"/>
+  <line x1="670" y1="562" x2="670" y2="510"/>
+
+  <rect class="wide" x="60" y="562" width="780" height="70" rx="14"/>
+  <text class="t" x="450" y="607">Media network (multicast)</text>
+
+  <text class="h" x="60" y="694">Clock and control</text>
+  <rect x="60" y="710" width="340" height="84" rx="14"/>
+  <text class="t" x="230" y="750">ptp4l</text>
+  <text class="s" x="230" y="778">PTP follower</text>
+  <line x1="400" y1="752" x2="496" y2="752"/>
+  <rect x="500" y="710" width="340" height="84" rx="14"/>
+  <text class="t" x="670" y="750">Clock</text>
+  <text class="s" x="670" y="778">of the sender and the receiver</text>
+
+  <rect x="60" y="830" width="340" height="84" rx="14"/>
+  <text class="t" x="230" y="870">NMOS node</text>
+  <text class="s" x="230" y="898">IS-04, IS-05, IS-08</text>
+  <line x1="400" y1="872" x2="496" y2="872"/>
+  <text class="s" x="448" y="860">HTTP</text>
+  <rect x="500" y="830" width="340" height="84" rx="14"/>
+  <text class="t" x="670" y="870">Adapter</text>
+  <text class="s" x="670" y="898">runs the sender, receiver, route</text>
+</svg>
