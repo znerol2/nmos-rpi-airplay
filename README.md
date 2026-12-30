@@ -7,8 +7,8 @@ Mac, and the gateway sends it into your media network as an AES67 stream that an
 can route. It is for media engineers and integrators who run AES67 and NMOS and want a simple
 AirPlay input, and for developers who want to study the code of a small, tested IP media device.
 
-To try it, download the SD card image from the
-[latest release](https://github.com/znerol2/nmos-rpi-airplay/releases/latest), write it to a
+To try it, download the SD card image, `nmos-rpi-airplay-<version>-<commit>-arm64.img.xz`, from
+the [latest release](https://github.com/znerol2/nmos-rpi-airplay/releases/latest), write it to a
 card, and set the gateway up from a phone, as [Appliance image](docs/appliance-image.md#what-you-do)
 describes.
 
@@ -107,6 +107,9 @@ The command prints nothing and exits with 0 when the files are valid. A local bu
 attestation, so `release/verify.py` doesn't accept it.
 
 ## Install the appliance image
+
+To use the image from a release, skip step 1: download it from the
+[latest release](https://github.com/znerol2/nmos-rpi-airplay/releases/latest) and start at step 2.
 
 1. Build the image from the release tarball of the section above:
 
