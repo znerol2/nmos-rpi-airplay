@@ -4,8 +4,8 @@
 
 An AirPlay to AES67 gateway for the Raspberry Pi 3 and Pi 4. Play audio from an iPhone, iPad or
 Mac, and the gateway sends it into your media network as an AES67 stream that an NMOS controller
-can route. It is for venues and studios that run AES67 and NMOS and want a simple AirPlay
-input, and for anyone who wants to read a small, tested IP media device.
+can route. It is for media engineers and integrators who run AES67 and NMOS and want a simple
+AirPlay input, and for developers who want to study the code of a small, tested IP media device.
 
 To try it, download the SD card image from the
 [latest release](https://github.com/znerol2/nmos-rpi-airplay/releases/latest), write it to a
