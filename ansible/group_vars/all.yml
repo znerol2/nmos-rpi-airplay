@@ -1,0 +1,8 @@
+# The folders of an installed gateway, for every role. The units and scripts in the release use
+# the same paths.
+aes67_home: /opt/aes67-gateway
+aes67_config: /etc/aes67-gateway
+# Where the board describes itself: the model string and the CPU serial.
+aes67_device_tree: /proc/device-tree
+# Where the host name and its loopback line live.
+aes67_etc: /etc

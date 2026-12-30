@@ -1,0 +1,16 @@
+# Installs the units of the current release and starts them at boot.
+
+- name: Install the units of the release
+  ansible.builtin.copy:
+    src: "{{ aes67_home }}/current/scripts/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    remote_src: true
+    mode: "0644"
+  loop: "{{ gateway_units }}"
+
+# Each tuning unit checks at boot whether its part exists on this board.
+- name: Start the gateway and its tuning at boot
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+  loop: "{{ boot_units }}"

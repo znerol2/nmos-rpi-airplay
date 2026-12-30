@@ -1,0 +1,65 @@
+# Who may log in over SSH: the maintenance user, with the page's key. The key file belongs to root
+# in a folder of root (accounts.yml), so the user can't add another key. SSH runs only while there
+# is a key.
+
+- name: Write the maintenance user's key
+  ansible.builtin.copy:
+    content: "{{ page.ssh_key }}\n"
+    dest: "{{ aes67_ssh_keys }}/gateway"
+    owner: root
+    group: root
+    mode: "0644"
+  when: page.ssh_key is defined
+
+- name: Remove the key
+  ansible.builtin.file:
+    path: "{{ aes67_ssh_keys }}/gateway"
+    state: absent
+  when: page.ssh_key is not defined
+
+# Once per card: a reset keeps the key, so clients still know the board. The initramfs makes the
+# folder on the data partition; without that partition, the key lives in RAM for one boot.
+- name: Make the host key
+  when: page.ssh_key is defined
+  block:
+    - name: Create the folder of the host key
+      ansible.builtin.file:
+        path: "{{ aes67_data }}/ssh"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    # A power cut soon after the first run can leave an empty file, or a part of the key.
+    - name: Check the host key
+      ansible.builtin.command:
+        argv: [ssh-keygen, -l, -f, "{{ host_key }}"]
+      register: host_key_check
+      changed_when: false
+      failed_when: false
+
+    - name: Remove a host key that doesn't parse
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: ["{{ host_key }}", "{{ host_key }}.pub"]
+      when: host_key_check.rc != 0
+
+    - name: Make a new host key
+      ansible.builtin.command:
+        argv: [ssh-keygen, -q, -t, ed25519, -N, "", -f, "{{ host_key }}"]
+      when: host_key_check.rc != 0
+      changed_when: true
+  vars:
+    host_key: "{{ aes67_data }}/ssh/ssh_host_ed25519_key"
+
+# Not blocking: this run may be a unit that starts before the network is up.
+- name: Switch SSH on or off
+  ansible.builtin.command:
+    argv:
+      - systemctl
+      - --no-block
+      - "{{ 'enable' if page.ssh_key is defined else 'disable' }}"
+      - --now
+      - ssh.service
+  changed_when: false

@@ -1,0 +1,31 @@
+# What tests found about each board model that the board can't report itself, keyed by the model
+# string in the device tree without its " Rev x.y" suffix. A key in the board's settings file
+# overrides each fact.
+#   sink_driver  the snd-bcm2835 driver of the analog output (setting aes67_sink_driver): stock,
+#                or patched, the build in the release that reports the played position itself.
+#                The Pi 4 firmware reports it too late for a 20 ms buffer.
+#   sink_settings  the sink keys of settings.json that each driver was tested with, by driver. A
+#                  driver without an entry takes the gateway's own defaults. The gateway reads
+#                  them from sink-defaults.json, and a key in settings.json overrides each one.
+models:
+  Raspberry Pi 3 Model B:
+    sink_driver: stock
+    sink_settings:
+      stock:
+        aes67_sink_periods: 2
+        aes67_sink_period_size: 480
+        aes67_sink_headroom: 0
+        aes67_sink_tsched: false
+  Raspberry Pi 4 Model B:
+    sink_driver: patched
+    sink_settings:
+      patched:
+        aes67_sink_periods: 2
+        aes67_sink_period_size: 480
+        aes67_sink_headroom: 0
+        aes67_sink_tsched: true
+      stock:
+        aes67_sink_periods: 3
+        aes67_sink_period_size: 480
+        aes67_sink_headroom: 480
+        aes67_sink_tsched: false

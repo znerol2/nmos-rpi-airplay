@@ -1,0 +1,56 @@
+# The setup that follows the name: the analog driver and its sink settings, and the gateway's
+# identity when an address is known.
+
+- name: Read the board's settings
+  ansible.builtin.slurp:
+    src: "{{ aes67_config }}/settings.json"
+  register: board_settings
+
+# The appliance chooses by model only, as its modprobe hook does.
+- name: Choose the analog driver
+  ansible.builtin.set_fact:
+    sink_driver: >-
+      {{ (models[board_model] | default({})).sink_driver | default('none')
+         if aes67_sink_by_model else
+         (board_settings.content | b64decode | from_json).aes67_sink_driver
+         | default((models[board_model] | default({})).sink_driver | default('none')) }}
+
+- name: Check the analog driver choice
+  ansible.builtin.assert:
+    that: sink_driver in ['stock', 'patched']
+    fail_msg: >-
+      no analog driver for {{ board_model }} ({{ sink_driver }}): set aes67_sink_driver in
+      {{ aes67_config }}/settings.json to stock or patched, or add the model to the device role
+
+# An appliance has no address until its owner sets one on the setup page.
+- name: Write the gateway identity
+  ansible.builtin.template:
+    src: identity.env.j2
+    dest: "{{ aes67_config }}/identity.env"
+    mode: "0644"
+  when: gateway_lan_ip is defined
+
+- name: Install the analog driver
+  ansible.builtin.import_tasks: driver.yml
+  when: not aes67_sink_by_model
+
+# After the driver, so a driver that fails to install leaves the settings alone. The gateway
+# reads this file at its next start, and a key in settings.json overrides each key.
+- name: Write the sink settings the driver was tested with
+  ansible.builtin.copy:
+    content: >-
+      {{ ((models[board_model].sink_settings | default({}))[sink_driver] | default({}))
+         | to_nice_json }}
+    dest: "{{ aes67_config }}/sink-defaults.json"
+    mode: "0644"
+
+# The modprobe hook falls back to the stock driver when the patched build is missing or fails to
+# load, and names the driver that loaded. The gateway then reads the settings of that driver.
+- name: Write the sink settings of each driver, for the one that the modprobe hook loads
+  ansible.builtin.copy:
+    content: >-
+      {{ ((models[board_model].sink_settings | default({}))[item] | default({})) | to_nice_json }}
+    dest: "{{ aes67_config }}/sink-defaults-{{ item }}.json"
+    mode: "0644"
+  loop: [stock, patched]
+  when: aes67_sink_by_model

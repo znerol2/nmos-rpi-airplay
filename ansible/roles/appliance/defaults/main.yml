@@ -1,0 +1,30 @@
+# Where the appliance keeps its files. A test points these at folders of its own.
+# The boot partition, where the base image's cmdline.txt is and a user creates "reset".
+aes67_boot: /boot/firmware
+# The setup page's state folder, which only the page's user may write.
+aes67_setup_state: /var/lib/aes67-setup
+# The gateway's state folder, which holds the node's saved state.
+aes67_gateway_state: /var/lib/aes67-gateway
+# What aes67-apply.service keeps: the hash taken at its start, and the stamp.
+aes67_apply_run: /run/aes67-apply
+aes67_apply_state: /var/lib/aes67-apply
+# The data partition, the one writable folder that survives a reboot: the file where the
+# initramfs names the partition it found on the root's disk, where it is mounted, and the flag
+# that the initramfs leaves when it can't find or mount it.
+aes67_data_device_file: /run/aes67-data-device
+aes67_data: /var/lib/aes67-data
+aes67_data_flag: /run/aes67-data-failed
+# The mount table, which the format reads so that it never formats a mounted partition.
+aes67_mounts: /proc/mounts
+# The RAM that the root's changes and the journal may take at most.
+aes67_tmpfs_size: 64M
+aes67_journal_size: 16M
+# An image build installs overlayroot, and rebuilds the initramfs with it. A test has neither.
+aes67_overlay_packages: [overlayroot]
+aes67_initramfs: true
+# Where the SSH keys are, one file for each user.
+aes67_ssh_keys: /etc/ssh/authorized_keys
+# The label that the node publishes unless the page names another.
+aes67_default_label: AirPlay AES67 gateway
+# The units that can't remount or grow a root that is an overlay.
+aes67_overlay_units: [systemd-remount-fs.service, systemd-growfs-root.service]

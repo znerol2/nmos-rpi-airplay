@@ -1,0 +1,78 @@
+# Formats a data partition that the initramfs couldn't mount, and only when a "reset" file asks for
+# it: the partition may still hold settings that a later repair could save. The flag must say
+# "unusable:", a filesystem that failed its check, or "unmountable:", one that passed it but
+# didn't mount, which counts as broken: the next boot probably can't read it either. An
+# "unchecked:" partition, or one where a step failed after a good mount, may still hold files and
+# its SSH host key, so it stays. Only the partition that the initramfs found on the root's disk is
+# formatted, and never while it is mounted. The board then boots again, and the initramfs makes the
+# folders on the new filesystem. A format that fails may leave the partition damaged, and the next
+# boot flags it again: the flag and the page's note stay, and the rest of the apply goes on, so the
+# board keeps its access point and its page.
+
+- name: Look for the flag of a failed data partition and for the reset file
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: ["{{ aes67_data_flag }}", "{{ aes67_boot }}/reset"]
+  register: storage_files
+
+# While the flag is set, the services' folders are in RAM and not on the partition. A reset would
+# delete only those copies, and the old password would come back once the partition binds again.
+# So the reset waits for a boot without the flag. A format reboots before any reset runs.
+- name: Hold a reset back while the data partition failed
+  ansible.builtin.set_fact:
+    reset_waits: "{{ storage_files.results[0].stat.exists }}"
+
+- name: Read why the data partition failed
+  ansible.builtin.slurp:
+    src: "{{ aes67_data_flag }}"
+  when: storage_files.results[0].stat.exists
+  register: data_flag
+
+- name: Format the data partition and boot again
+  when:
+    - storage_files.results | map(attribute='stat.exists') is all
+    - data_flag.content | default('') | b64decode is match('(unusable|unmountable):')
+  block:
+    - name: Read the partition that the initramfs found
+      ansible.builtin.slurp:
+        src: "{{ aes67_data_device_file }}"
+      register: data_device_file
+
+    - name: Read the mounts
+      ansible.builtin.slurp:
+        src: "{{ aes67_mounts }}"
+      register: mount_table
+
+    - name: Name the partition
+      ansible.builtin.set_fact:
+        data_device: "{{ data_device_file.content | b64decode | trim }}"
+
+    - name: Refuse a partition that is mounted
+      ansible.builtin.assert:
+        that: data_device not in mounted
+        fail_msg: "{{ data_device }} is mounted, so it stays as it is"
+      vars:
+        mounted: "{{ (mount_table.content | b64decode).splitlines() | map('split') | map('first') }}"
+
+    - name: Format the data partition
+      ansible.builtin.command:
+        argv: [mkfs.ext4, -q, -F, -L, aes67-data, "{{ data_device }}"]
+      changed_when: true
+
+    # The new filesystem holds no settings, so no reset is left to do.
+    - name: Remove the reset file
+      ansible.builtin.file:
+        path: "{{ aes67_boot }}/reset"
+        state: absent
+
+    - name: Boot again
+      ansible.builtin.command:
+        argv: [systemctl, --no-block, reboot]
+      changed_when: true
+
+    - name: End the apply
+      ansible.builtin.meta: end_host
+  rescue:
+    - name: Say that the data partition stays as it was
+      ansible.builtin.debug:
+        msg: "can't format the data partition: {{ ansible_failed_result.msg | default('') }}"

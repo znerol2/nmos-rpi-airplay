@@ -1,0 +1,8 @@
+# A board set up one by one gets its analog driver from this role, which the settings file may
+# override. The appliance's apply sets this to true: its image loads the driver for the model.
+aes67_sink_by_model: false
+# Where a board whose CPU serial can't be read keeps the serial made for it. The appliance keeps it
+# on its data partition.
+aes67_serial_store: /etc/aes67-gateway/fallback-serial
+# What a CPU serial looks like: 8 to 16 hex digits.
+serial_pattern: "^[0-9a-f]{8,16}$"

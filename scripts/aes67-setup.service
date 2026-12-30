@@ -1,0 +1,24 @@
+[Unit]
+Description=Setup page on the Wi-Fi access point (AES67 gateway)
+Requires=aes67-setup.socket
+After=aes67-setup.socket
+
+[Service]
+ExecStart=/usr/bin/python3 -B /opt/aes67-gateway/current/setup/server.py
+User=aes67-setup
+Group=aes67-setup
+# The page writes only its own folder, /var/lib/aes67-setup, which no other user may read.
+StateDirectory=aes67-setup
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+# The page talks to systemd over D-Bus only. The socket it gets from systemd is already open.
+RestrictAddressFamilies=AF_UNIX
+# Each password hash takes 16 MiB, and each connection a thread.
+MemoryMax=96M
+TasksMax=32
+AllowedCPUs=0-1

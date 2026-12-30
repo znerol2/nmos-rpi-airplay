@@ -1,0 +1,25 @@
+# Restarts the gateway when it runs another release, identity or settings file than the installed
+# ones. The runner records all three in its runtime folder at each start, so a run after a failed
+# one still restarts it.
+
+- name: Compare the running gateway with the installed one
+  ansible.builtin.shell:
+    cmd: >-
+      test "$(cat /run/aes67-gateway/release)" = "$(readlink -f {{ aes67_home }}/current)" &&
+      cmp -s /run/aes67-gateway/identity.env {{ aes67_config }}/identity.env &&
+      cmp -s /run/aes67-gateway/settings.json {{ aes67_config }}/settings.json
+  register: running
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+# The namespace unit's restart takes the DHCP client, ptp4l and the gateway with it, and ptp4l
+# starts the gateway again. --no-block: this play can run in a unit that starts before the
+# namespace unit, and a blocking restart would then wait for itself for ever.
+- name: Restart the gateway
+  ansible.builtin.shell:
+    cmd: >-
+      systemctl daemon-reload &&
+      systemctl --no-block restart aes67-netns.service aes67-ptp.service
+  when: running.rc != 0
+  changed_when: true

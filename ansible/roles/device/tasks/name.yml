@@ -1,0 +1,73 @@
+# The board's model, serial and ID, the gateway's name, and the host name that follows it. The
+# whole serial seeds the NMOS IDs; its last six hex digits are the ID in the names.
+
+- name: Read the board's model
+  ansible.builtin.slurp:
+    src: "{{ aes67_device_tree }}/model"
+  register: board_model_file
+
+# A board without a readable serial still gets its names and its access point.
+- name: Read the board's serial
+  ansible.builtin.slurp:
+    src: "{{ aes67_device_tree }}/serial-number"
+  register: board_serial_file
+  failed_when: false
+
+# The device tree ends each string with a NUL, which the first filter removes.
+- name: Take the board's serial
+  ansible.builtin.set_fact:
+    board_serial: >-
+      {{ (board_serial_file.content | default('') | b64decode | regex_replace('[^ -~]', '')
+         | lower) }}
+
+- name: Use the stored serial of a board that can't read its own
+  ansible.builtin.import_tasks: serial-fallback.yml
+  when: board_serial is not match(serial_pattern)
+
+- name: Name the board's model and ID
+  ansible.builtin.set_fact:
+    board_model: >-
+      {{ board_model_file.content | b64decode | regex_replace('[^ -~]', '')
+         | regex_replace(' Rev [0-9.]+$', '') }}
+    gateway_id: "{{ board_serial[-6:] }}"
+
+# The name holds the board's generation, "rpi4-airplay-<id>" on a Raspberry Pi 4. A model string
+# without one, such as a Zero's, gives "rpi-airplay-<id>".
+- name: Name the gateway
+  ansible.builtin.set_fact:
+    gateway_name: >-
+      rpi{{ board_model | regex_search('(?<=^Raspberry Pi )[0-9]+') or '' }}-airplay-{{
+      gateway_id }}
+
+# Two boards written with the same image name would clash in mDNS, and the node publishes the host
+# name. The running host name follows at once: the boot sets it from this file before the apply.
+- name: Name the host after the gateway
+  ansible.builtin.copy:
+    content: "{{ gateway_name }}\n"
+    dest: "{{ aes67_etc }}/hostname"
+    mode: "0644"
+  register: host_name_file
+
+- name: Name the running host
+  ansible.builtin.command:
+    argv: [hostname, "{{ gateway_name }}"]
+  when: host_name_file is changed
+
+# Avahi announces the host name it started with, which on the appliance is the image's own. As
+# with the gateway's restart, the apply doesn't wait for the unit. Status 5 means a board without
+# Avahi, which has nothing to announce.
+- name: Announce the new host name over mDNS
+  ansible.builtin.command:
+    argv: [systemctl, --no-block, try-restart, avahi-daemon.service]
+  register: avahi_restart
+  failed_when: avahi_restart.rc not in [0, 5]
+  when: host_name_file is changed
+
+# Where Raspberry Pi Imager set the card up, cloud-init rewrites /etc/hosts at each boot and names
+# the host there in its own form, so a loopback line that already names it stays as it is.
+- name: Give the host name the loopback address
+  ansible.builtin.lineinfile:
+    path: "{{ aes67_etc }}/hosts"
+    regexp: '^127\.0\.1\.1\s+(?!.*\b{{ gateway_name }}(\s|$)).*$'
+    line: "127.0.1.1\t{{ gateway_name }}"
+    backrefs: true

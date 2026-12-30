@@ -1,0 +1,8 @@
+# The machine that runs Ansible, with no SSH and no privilege change. The image build uses it
+# inside a chroot of the image, where the play already runs as root.
+all:
+  hosts:
+    image:
+      ansible_connection: local
+      ansible_become: false
+      ansible_python_interpreter: /usr/bin/python3

@@ -1,0 +1,70 @@
+# Reads what the setup page saved, as root: a reset file first, then a root-owned copy of the
+# page's file that the checker accepts, and only then the values. The page's own user may change
+# the original at any time, so nothing reads it after the copy. The values are read with slurp and
+# from_json, never include_vars: Ansible would run a name such as "{{ lookup('pipe', ...) }}".
+# Sets page, which is {} until the gateway is set up.
+
+- name: Look for the reset file
+  ansible.builtin.stat:
+    path: "{{ aes67_boot }}/reset"
+  register: reset_file
+
+# A reset that the data partition holds back (storage.yml) keeps its file and deletes nothing.
+- name: Decide whether to reset
+  ansible.builtin.set_fact:
+    reset_asked: "{{ reset_file.stat.exists and not (reset_waits | default(false)) }}"
+
+# The password goes first: from then on, the gateway counts as not set up. The reset file goes
+# only once the gateway has stopped and its state is gone too (gateway.yml), so a power cut or a
+# failure in between resets again at the next boot.
+- name: Remove the page's password and settings
+  ansible.builtin.file:
+    path: "{{ aes67_setup_state }}/{{ item }}"
+    state: absent
+  loop: [password, settings.json]
+  when: reset_asked
+
+# A power cut during a reset or a first save can leave settings without a password. The page then
+# counts the gateway as not set up, so the apply must too.
+- name: Look for the page's password
+  ansible.builtin.stat:
+    path: "{{ aes67_setup_state }}/password"
+  register: password_file
+
+- name: Remove settings that have no password
+  ansible.builtin.file:
+    path: "{{ aes67_setup_state }}/settings.json"
+    state: absent
+  when: not password_file.stat.exists
+
+# Root reads this file, and the page's user may replace it at any time, with a link, a pipe or a
+# huge file. One helper opens it once and does every check on the open file.
+- name: Copy the page's settings to a file that only root can change
+  ansible.builtin.script:
+    cmd: >-
+      copy-page-settings.py "{{ aes67_setup_state }}/settings.json" "{{ aes67_apply_run }}/page.json"
+    executable: python3 -IB
+  register: page_file
+  changed_when: false
+
+- name: Read the page's settings
+  when: "'copied' in page_file.stdout"
+  block:
+    - name: Check the copy
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -IB
+          - "{{ aes67_home }}/current/setup/forms.py"
+          - check
+          - "{{ aes67_apply_run }}/page.json"
+      changed_when: false
+
+    - name: Read the checked copy
+      ansible.builtin.slurp:
+        src: "{{ aes67_apply_run }}/page.json"
+      register: page_copy
+
+- name: Keep the page's values
+  ansible.builtin.set_fact:
+    page: "{{ (page_copy.content | b64decode | from_json) if 'copied' in page_file.stdout else {} }}"

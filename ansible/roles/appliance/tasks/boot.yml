@@ -1,0 +1,129 @@
+# The root is read-only under overlayroot, and every write to it lands in RAM and is gone at the
+# next boot. The initramfs then mounts the data partition, which keeps the few files that must
+# survive, and binds its folders over the paths their services use. The apply renders the rest
+# again at each boot. Nothing may grow or remount the root, and nothing may make a swap file in RAM.
+
+# In the chroot, MODULES=dep reads the build machine and not the board, so the initramfs takes
+# every module. gzip, so that the image check can read it.
+- name: Fill the initramfs with the modules a board may need
+  ansible.builtin.lineinfile:
+    path: "{{ aes67_etc }}/initramfs-tools/initramfs.conf"
+    regexp: "^{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+  loop: [{key: MODULES, value: most}, {key: COMPRESS, value: gzip}]
+  notify: Rebuild the initramfs
+
+- name: Install overlayroot
+  ansible.builtin.apt:
+    name: "{{ aes67_overlay_packages }}"
+
+# swap=0: no swap file in RAM. recurse=0: the boot partition stays a plain FAT mount, where the
+# "reset" file can reach it.
+- name: Keep the changes to the root in RAM
+  ansible.builtin.copy:
+    dest: "{{ aes67_etc }}/overlayroot.local.conf"
+    content: |
+      overlayroot="tmpfs:swap=0,recurse=0"
+      overlayroot_cfgdisk="disabled"
+    mode: "0644"
+  notify: Rebuild the initramfs
+
+- name: Create the mount point of the data partition
+  ansible.builtin.file:
+    path: "{{ aes67_data }}"
+    state: directory
+    mode: "0755"
+
+- name: Create the folders of the initramfs scripts
+  ansible.builtin.file:
+    path: "{{ aes67_etc }}/initramfs-tools/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: [hooks, scripts/init-bottom]
+
+- name: Add the data partition to the initramfs
+  ansible.builtin.copy:
+    src: aes67-data-hook.sh
+    dest: "{{ aes67_etc }}/initramfs-tools/hooks/aes67-data"
+    mode: "0755"
+  notify: Rebuild the initramfs
+
+- name: Keep the analog driver out of the initramfs
+  ansible.builtin.copy:
+    src: aes67-sink-hook.sh
+    dest: "{{ aes67_etc }}/initramfs-tools/hooks/aes67-sink"
+    mode: "0755"
+  notify: Rebuild the initramfs
+
+- name: Mount the data partition at boot
+  ansible.builtin.template:
+    src: aes67-data-boot.sh.j2
+    dest: "{{ aes67_etc }}/initramfs-tools/scripts/init-bottom/aes67-data"
+    mode: "0755"
+  notify: Rebuild the initramfs
+
+# The journal stays in RAM, and a Raspberry Pi 3 has 1 GB of it.
+- name: Create the folder of the journal's drop-ins
+  ansible.builtin.file:
+    path: "{{ aes67_etc }}/systemd/journald.conf.d"
+    state: directory
+    mode: "0755"
+
+- name: Keep the journal small and in RAM
+  ansible.builtin.copy:
+    dest: "{{ aes67_etc }}/systemd/journald.conf.d/50-aes67.conf"
+    content: |
+      [Journal]
+      Storage=volatile
+      RuntimeMaxUse={{ aes67_journal_size }}
+    mode: "0644"
+
+# The base image's first boot grows partition 2 into partition 3 with this, which fails, and
+# gives the card a random disk ID.
+- name: Turn off the first-boot root resize
+  ansible.builtin.replace:
+    path: "{{ aes67_boot }}/cmdline.txt"
+    regexp: '\s+resize(?=\s|$)'
+    replace: ""
+
+# The machine id is "uninitialized", and it doesn't persist, so systemd counts every boot as the
+# first one and runs its preset each time. That run would enable the units that packages
+# installed: the firewall, which flushes the rules, and SSH, before there is a key.
+- name: Create the folder of the preset
+  ansible.builtin.file:
+    path: /etc/systemd/system-preset
+    state: directory
+    mode: "0755"
+
+- name: Keep the first boot from enabling units
+  ansible.builtin.copy:
+    dest: /etc/systemd/system-preset/00-aes67.preset
+    content: |
+      disable *
+    mode: "0644"
+
+# Both fail under the overlay: it can't be remounted or grown. A skipped unit isn't a failed one.
+- name: Create the folders of the drop-ins
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.d"
+    state: directory
+    mode: "0755"
+  loop: "{{ aes67_overlay_units }}"
+
+- name: Skip the remount and the growth of a root that is an overlay
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item }}.d/50-aes67-overlay.conf"
+    content: |
+      [Unit]
+      ConditionPathIsMountPoint=!/media/root-ro
+    mode: "0644"
+  loop: "{{ aes67_overlay_units }}"
+
+# Every boot counts as the first one, and the base image makes its swap file then, which would
+# land in RAM.
+- name: Mask the swap file
+  ansible.builtin.file:
+    src: /dev/null
+    dest: /etc/systemd/system/rpi-setup-loop@var-swap.service
+    state: link
+    force: true

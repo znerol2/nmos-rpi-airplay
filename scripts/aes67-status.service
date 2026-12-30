@@ -1,0 +1,37 @@
+[Unit]
+Description=Status writer for the settings page (AES67 gateway, in the namespace aes67-mv)
+# The namespace unit starts this unit after each successful start, so the writer always runs in
+# the current namespace, and an unset gateway never starts it.
+PartOf=aes67-netns.service
+After=aes67-netns.service
+
+[Service]
+Type=simple
+# Its own system user, not a dynamic one: dbus-daemon drops the connection of a user it can't
+# resolve, and systemctl asks systemd over D-Bus.
+User=aes67-status
+# ptp4l's group: the writer enters ptp4l's socket folder, and pmc's socket, which ptp4l answers
+# into, belongs to it.
+Group=aes67-ptp
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+NetworkNamespacePath=/run/netns/aes67-mv
+# status.json, which the setup page's user reads.
+RuntimeDirectory=aes67-status
+RuntimeDirectoryMode=0755
+UMask=0022
+CapabilityBoundingSet=
+# The adapter on loopback, and ptp4l's socket.
+RestrictAddressFamilies=AF_UNIX AF_INET
+PrivateDevices=yes
+ProtectHome=yes
+# Off the audio cores 2 and 3, like the other housekeeping units.
+AllowedCPUs=0-1
+CPUAccounting=yes
+MemoryMax=48M
+TasksMax=8
+# Not -I, which would hide the writer's own folder from its imports.
+ExecStart=/usr/bin/python3 -B /opt/aes67-gateway/current/status/writer.py
+Restart=always
+RestartSec=5

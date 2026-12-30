@@ -1,0 +1,32 @@
+{# Variables: gateway_name, and page once the page has run (ssid, ap_password). #}
+{# Each value goes through keyfile_text, because GLib reads a backslash and a leading space. #}
+[connection]
+id=aes67-ap
+uuid=ae567a90-0000-4000-8000-000000000000
+type=wifi
+interface-name=wlan0
+autoconnect=true
+autoconnect-retries=0
+
+[wifi]
+mode=ap
+band=bg
+channel=6
+ssid={{ page.ssid | default(gateway_name) | keyfile_text }}
+{% if page.ap_password is defined %}
+
+[wifi-security]
+key-mgmt=wpa-psk
+proto=rsn;
+pairwise=ccmp;
+group=ccmp;
+pmf=1
+psk={{ page.ap_password | keyfile_text }}
+{% endif %}
+
+[ipv4]
+method=shared
+address1=10.42.0.1/24
+
+[ipv6]
+method=ignore

@@ -1,0 +1,22 @@
+# Installs the gateway and a release on a Raspberry Pi 3 or Pi 4 with Raspberry Pi OS Lite 64-bit.
+# It needs no board, so an image build can run it in a chroot:
+#   ansible-playbook -i <inventory> ansible/image.yml
+# Each host needs gateway_release, the release tarball on this computer (see
+# inventory.example.yml). device.yml then sets up the board itself.
+
+- name: Install the gateway
+  hosts: all
+  become: true
+  gather_facts: false
+  roles: [base]
+  tasks:
+    - name: Unpack and check the release
+      ansible.builtin.import_role: {name: gateway, tasks_from: unpack}
+    - name: Install the libraries of the AirPlay programs
+      ansible.builtin.import_role: {name: airplay}
+    - name: Add the node settings
+      ansible.builtin.import_role: {name: nmos-node}
+    - name: Switch to the release
+      ansible.builtin.import_role: {name: gateway, tasks_from: switch}
+    - name: Install the units
+      ansible.builtin.import_role: {name: gateway, tasks_from: units}

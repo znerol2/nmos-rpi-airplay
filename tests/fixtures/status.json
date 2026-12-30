@@ -1,0 +1,17 @@
+{
+  "schema": 1, "written_boottime_s": 8123.4, "gateway": {"unit": "active"},
+  "airplay": {"unit": "active", "state": "playing", "client": "Studio iPad",
+              "volume_db": -12.0},
+  "ptp": {"state": "valid", "gmid": "02-00-00-FF-FE-00-00-01", "domain": 127,
+          "port_state": "SLAVE", "offset_ns": 820, "mean_path_delay_ns": 34200,
+          "offset_history_ns": [640, null, 820]},
+  "sender": {"enabled": true, "active": true, "clock": "ptp", "clock_mode": "strict",
+             "src_ip": "192.0.2.10", "dst_ip": "239.2.10.1", "dst_port": 5004,
+             "ptime_us": 1000, "packets_per_s": 1000.0, "send_errors": 0, "underflow": 0,
+             "ratio_ppm": 12.4},
+  "receiver": {"active": false, "source_ip": null, "multicast_ip": null, "port": null,
+               "packets_per_s": null, "lost": null, "under": null, "corr_ppm": null},
+  "route": {"applied": "ap"},
+  "nmos": {"registry": "http://192.0.2.5:8010/x-nmos/registration/v1.3"},
+  "board": {"eth_speed_mbps": 100, "temperature_c": 48.2}
+}

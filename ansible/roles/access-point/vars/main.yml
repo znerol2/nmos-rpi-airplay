@@ -1,0 +1,5 @@
+# nftables for the firewall, dnsmasq-base for the access point's DHCP and DNS (NetworkManager's
+# shared mode fails without it) and iw for the regulatory domain. Raspberry Pi OS Lite has no
+# iw. The role switches the radio on in a file, so it needs no rfkill program.
+access_point_packages: [nftables, dnsmasq-base, iw]
+firewall_file: "{{ aes67_config }}/firewall.nft"

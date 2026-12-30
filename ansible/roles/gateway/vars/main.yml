@@ -1,0 +1,28 @@
+# The units of the release, and the ones that start at boot. aes67-airplay.service starts with
+# the gateway and pulls in aes67-nqptp.service. The clock stamp starts with its timer.
+# aes67-dhcp.service and aes67-status.service start with aes67-netns.service. aes67-qos@.service
+# runs once for the stream port.
+gateway_units:
+  - aes67-netns.service
+  - aes67-dhcp.service
+  - aes67-status.service
+  - aes67-ptp.service
+  - aes67-gateway.service
+  - aes67-nqptp.service
+  - aes67-airplay.service
+  - aes67-clock-stamp.service
+  - aes67-clock-stamp.timer
+  - aes67-irq-cpus.service
+  - aes67-vchiq-prio.service
+  - aes67-kworker-prio.service
+  - aes67-qos@.service
+boot_units:
+  - aes67-netns.service
+  - aes67-ptp.service
+  - aes67-gateway.service
+  - aes67-nqptp.service
+  - aes67-clock-stamp.timer
+  - aes67-irq-cpus.service
+  - aes67-vchiq-prio.service
+  - aes67-kworker-prio.service
+  - aes67-qos@eth0.service

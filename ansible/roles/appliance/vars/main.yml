@@ -1,0 +1,15 @@
+# The page's settings that become keys of the node's settings.json, by the key they become.
+page_to_node:
+  nmos_label: label
+  ptp_domain: aes67_ptp_domain
+  ptime_us: aes67_sender_ptime_us
+  clock_mode: aes67_clock_mode
+# Every key of settings.json that the page owns. The others stay as they are.
+page_node_keys_owned:
+  - label
+  - aes67_ptp_domain
+  - aes67_sender_ptime_us
+  - aes67_clock_mode
+  - aes67_airplay_interface
+  - registry_address
+  - registry_port

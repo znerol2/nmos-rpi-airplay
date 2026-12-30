@@ -1,0 +1,101 @@
+# The system setup of a gateway board: its packages, the service users, root access, the CPU
+# governor, the network settings and the CPU limits of the housekeeping services. It needs no
+# board, so it can run in a chroot.
+
+# Raspberry Pi OS Lite brings all of them but libsndfile1, which the staged pw-cat needs, and
+# udhcpc, the DHCP client of a gateway that takes its address from DHCP.
+- name: Install the packages the gateway runs with
+  ansible.builtin.apt:
+    name: [libsndfile1, python3, alsa-utils, iproute2, procps, udhcpc]
+
+- name: Create the service groups
+  ansible.builtin.group:
+    name: "{{ item }}"
+    system: true
+  loop: [aes67-ptp, aes67-gateway, aes67-status]
+
+# ptp4l runs as aes67-ptp. The gateway joins its group to reach the PTP client sockets, and audio
+# and video for the analog output and the VideoCore interface. The status writer joins it for
+# ptp4l's read-only socket; it is no dynamic user, because dbus-daemon drops the connection of a
+# user it can't resolve, and the writer asks systemd over D-Bus.
+- name: Create the service users
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    group: "{{ item.name }}"
+    groups: "{{ item.groups }}"
+    system: true
+    create_home: false
+    home: /nonexistent
+    shell: /usr/sbin/nologin
+  loop:
+    - {name: aes67-ptp, groups: []}
+    - {name: aes67-gateway, groups: [aes67-ptp, audio, video]}
+    - {name: aes67-status, groups: [aes67-ptp]}
+
+- name: Lock root's password
+  ansible.builtin.user:
+    name: root
+    password_lock: true
+
+- name: Turn off SSH login as root
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/50-aes67-no-root-login.conf
+    content: "PermitRootLogin no\n"
+    mode: "0644"
+
+# Holds the CPUs at their top frequency from boot, so frequency steps don't add jitter to the
+# audio threads. Raspberry Pi OS sets the ondemand governor with a udev rule of this name in
+# /usr/lib/udev/rules.d, and a rule of the same name in /etc replaces it.
+- name: Start the CPUs in the performance governor
+  ansible.builtin.copy:
+    content: |
+      KERNEL=="cpu*", SUBSYSTEM=="cpu", ATTR{cpufreq/scaling_governor}="performance"
+    dest: /etc/udev/rules.d/60-ondemand-governor.rules
+    mode: "0644"
+
+# The Pi 3's Ethernet is a USB chip that smsc95xx drives. By default the chip bundles several
+# received frames into one USB transfer, so a PTP packet that arrives next to audio packets
+# reaches ptp4l late by a varying amount. The driver is built into the kernel, so a modprobe
+# option has no effect. It reads the setting when the interface opens, which NetworkManager
+# does after udev has handled the device.
+- name: Turn off receive batching on the USB Ethernet chip
+  ansible.builtin.copy:
+    content: |
+      ACTION=="add", SUBSYSTEM=="net", DRIVERS=="smsc95xx", \
+        RUN+="/bin/sh -c 'echo N >/sys/module/smsc95xx/parameters/turbo_mode'"
+    dest: /etc/udev/rules.d/70-aes67-smsc95xx-turbo-mode.rules
+    mode: "0644"
+
+# With Ethernet and Wi-Fi in one subnet, the kernel's defaults let the Wi-Fi interface answer ARP
+# for the Ethernet address, so LAN hosts send Ethernet traffic to the Wi-Fi radio.
+- name: Make each interface answer ARP only for its own address
+  ansible.builtin.copy:
+    content: |
+      net.ipv4.conf.all.arp_ignore = 1
+      net.ipv4.conf.all.arp_announce = 2
+    dest: /etc/sysctl.d/60-aes67-arp.conf
+    mode: "0644"
+
+# ptp4l must be the only process that sets the clock, and the gateway refuses to start while
+# another one runs. Raspberry Pi OS starts systemd-timesyncd. The mask takes effect at the next
+# boot, which a first install needs anyway.
+- name: Keep systemd-timesyncd from setting the clock
+  ansible.builtin.file:
+    src: /dev/null
+    dest: /etc/systemd/system/systemd-timesyncd.service
+    state: link
+    force: true
+
+- name: Create the drop-in folders of the housekeeping units
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.d"
+    state: directory
+    mode: "0755"
+  loop: "{{ housekeeping_units }}"
+
+- name: Keep the housekeeping units off the audio cores
+  ansible.builtin.template:
+    src: housekeeping-cpus.conf.j2
+    dest: "/etc/systemd/system/{{ item }}.d/50-aes67-housekeeping-cpus.conf"
+    mode: "0644"
+  loop: "{{ housekeeping_units }}"

@@ -1,0 +1,18 @@
+[Unit]
+Description=Pin the dwc_otg interrupt threads to cores 0 and 1 (AES67 gateway)
+After=sysinit.target
+
+[Service]
+Type=oneshot
+# Only the Pi 3 has the dwc_otg USB controller. Elsewhere the unit does nothing.
+ExecCondition=/bin/grep -q dwc_otg /proc/interrupts
+RemainAfterExit=yes
+ExecStart=/bin/sh /opt/aes67-gateway/current/scripts/aes67-irq-cpus.sh 0,1
+ExecStop=/bin/sh /opt/aes67-gateway/current/scripts/aes67-irq-cpus.sh 0-3
+# Setting the affinity of kernel threads needs only CAP_SYS_NICE.
+DynamicUser=yes
+AmbientCapabilities=CAP_SYS_NICE
+CapabilityBoundingSet=CAP_SYS_NICE
+
+[Install]
+WantedBy=multi-user.target

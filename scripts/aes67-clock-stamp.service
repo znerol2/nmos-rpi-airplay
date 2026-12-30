@@ -1,0 +1,13 @@
+[Unit]
+Description=Write the clock stamp file while PTP is locked
+After=aes67-ptp.service
+
+[Service]
+Type=oneshot
+User=aes67-ptp
+Group=aes67-ptp
+# The check runs as ptp4l's user, so ptp4l can answer on its client socket. Only the stamp
+# itself needs root.
+ExecCondition=/bin/sh /opt/aes67-gateway/current/scripts/aes67-clock-stamp.sh
+ExecStart=+/usr/bin/mkdir -p /var/lib/systemd/timesync
+ExecStart=+/usr/bin/touch /var/lib/systemd/timesync/clock

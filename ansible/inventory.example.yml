@@ -1,0 +1,10 @@
+# An inventory for one gateway. Copy it, and fill in the board's SSH address and the gateway's
+# own LAN address, which the gateway's macvlan uses next to the board's address.
+all:
+  hosts:
+    gateway-1:
+      ansible_host: <board-address>
+      ansible_user: <ssh-user>
+      gateway_release: <path to aes67-gateway release tarball>
+      gateway_lan_ip: 192.0.2.21
+      gateway_router: 192.0.2.254

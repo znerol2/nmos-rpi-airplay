@@ -1,0 +1,24 @@
+[Unit]
+Description=DHCP client for the gateway's LAN address (udhcpc, in the namespace aes67-mv)
+# The script deletes the namespace and creates it again at each start of its unit, so this client
+# stops and starts with the unit and always runs in the current namespace. PartOf= does that
+# without BindsTo=, whose start request for the namespace unit would skip that unit's RestartSec
+# after a failed start and use up its start limit.
+PartOf=aes67-netns.service
+After=aes67-netns.service
+
+[Service]
+Type=simple
+# Only a gateway whose identity.env says "dhcp" runs a client. The unit is skipped otherwise.
+ExecCondition=/usr/bin/grep -qx GATEWAY_LAN_IP=dhcp /etc/aes67-gateway/identity.env
+DynamicUser=yes
+NetworkNamespacePath=/run/netns/aes67-mv
+# The address and the route, the raw sockets of DHCP, and its port 68.
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+# lease.env, for the gateway to read.
+RuntimeDirectory=aes67-dhcp
+ExecStart=/usr/sbin/udhcpc -f -i ptpmv0 -s /opt/aes67-gateway/current/scripts/aes67-dhcp-event.sh
+Restart=on-failure
+RestartSec=5

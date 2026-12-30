@@ -1,0 +1,48 @@
+# Makes the checked release current and keeps the one it replaces as previous; older ones go. To
+# roll back, run both playbooks with the previous tarball: its release is still unpacked.
+
+- name: Look for the current release
+  ansible.builtin.stat:
+    path: "{{ aes67_home }}/current"
+  register: current_link
+
+# aes67-gateway.service starts only while this file exists. An operator who removes it keeps the
+# gateway off.
+- name: Turn the gateway on with its first release
+  ansible.builtin.copy:
+    dest: "{{ aes67_home }}/enabled"
+    content: ""
+    mode: "0644"
+  when: not current_link.stat.exists
+
+- name: Keep the current release for a rollback
+  ansible.builtin.file:
+    src: "{{ current_link.stat.lnk_source }}"
+    dest: "{{ aes67_home }}/previous"
+    state: link
+  when: current_link.stat.exists and current_link.stat.lnk_source != release_dir
+
+- name: Switch to the release
+  ansible.builtin.file:
+    src: "{{ release_dir }}"
+    dest: "{{ aes67_home }}/current"
+    state: link
+
+- name: Look for the previous release
+  ansible.builtin.stat:
+    path: "{{ aes67_home }}/previous"
+  register: previous_link
+
+- name: Find the installed releases
+  ansible.builtin.find:
+    paths: "{{ aes67_home }}/releases"
+    file_type: directory
+  register: releases
+
+- name: Remove the releases before the previous one
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ releases.files | map(attribute='path') | reject('in', kept) }}"
+  vars:
+    kept: ["{{ release_dir }}", "{{ previous_link.stat.lnk_source | default('') }}"]

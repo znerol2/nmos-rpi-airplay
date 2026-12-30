@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Gateway release manifest",
+  "type": "object",
+  "required": [
+    "version", "source_commit", "tag", "build_image", "upstream", "kernel_release",
+    "patches", "stage_packages", "build_inputs", "bundled_packages", "files"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "download": {
+      "type": "object",
+      "required": ["sha256", "url"],
+      "additionalProperties": false,
+      "properties": {"sha256": {"$ref": "#/$defs/sha256"}, "url": {"type": "string"}}
+    }
+  },
+  "properties": {
+    "version": {"type": "string", "description": "The tag without its v, or local."},
+    "source_commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "tag": {
+      "type": ["string", "null"],
+      "description": "The v* tag on the source commit, if it has one."
+    },
+    "build_image": {
+      "type": ["string", "null"],
+      "pattern": "^ghcr\\.io/znerol2/[a-z0-9-]+@sha256:[0-9a-f]{64}$",
+      "description": "The build image by digest, from release/build-image."
+    },
+    "upstream": {
+      "type": "object",
+      "description": "The pinned upstream commits, by project.",
+      "required": ["nmos-cpp", "nqptp", "shairport-sync", "linux"],
+      "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+    },
+    "kernel_release": {"type": "string", "description": "The kernel the driver is built for."},
+    "patches": {
+      "type": "object",
+      "description": "The sha256 of each patch the build applies, by file name.",
+      "additionalProperties": {"$ref": "#/$defs/sha256"}
+    },
+    "stage_packages": {"type": "array", "items": {"$ref": "#/$defs/download"}},
+    "build_inputs": {"type": "array", "items": {"$ref": "#/$defs/download"}},
+    "bundled_packages": {
+      "type": "array",
+      "description": "The build image packages whose libraries are in lib/.",
+      "items": {
+        "type": "object",
+        "required": ["name", "version"],
+        "additionalProperties": false,
+        "properties": {"name": {"type": "string"}, "version": {"type": "string"}}
+      }
+    },
+    "files": {
+      "type": "array",
+      "description": "Every file of the release but this manifest. A link counts as its target.",
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256", "size"],
+        "additionalProperties": false,
+        "properties": {
+          "path": {"type": "string"},
+          "sha256": {"$ref": "#/$defs/sha256"},
+          "size": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  }
+}

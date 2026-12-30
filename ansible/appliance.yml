@@ -1,0 +1,15 @@
+# Installs the gateway into the appliance image, in a chroot of the image's root folder: the
+# gateway of image.yml, then the accounts, the boot setup and the units of the appliance, and the
+# access point with the setup page. device.yml stays the playbook of a board you set up one by one,
+# and apply.yml is what the appliance runs.
+#   ansible-playbook -i inventory.local.yml appliance.yml -e gateway_release=<tarball>
+
+- import_playbook: image.yml
+
+- name: Make the image an appliance
+  hosts: all
+  become: true
+  gather_facts: false
+  # The model data of the device role, for the analog driver of each model.
+  vars_files: [roles/device/vars/main.yml]
+  roles: [appliance, access-point]

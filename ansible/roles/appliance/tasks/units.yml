@@ -1,0 +1,13 @@
+# The apply starts at each boot. It and its scripts come with the release, so the one manifest
+# covers all the code that root runs.
+
+- name: Install the apply's unit
+  ansible.builtin.copy:
+    src: aes67-apply.service
+    dest: /etc/systemd/system/aes67-apply.service
+    mode: "0644"
+
+- name: Start the apply at boot
+  ansible.builtin.systemd_service:
+    name: aes67-apply.service
+    enabled: true

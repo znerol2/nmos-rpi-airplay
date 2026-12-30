@@ -1,0 +1,23 @@
+[Unit]
+Description=AirPlay receiver of the AES67 gateway (shairport-sync, playing into the gateway's graph)
+# It stays in the host's network namespace, where nqptp and the AirPlay addresses are. It reaches
+# the graph through the PipeWire socket in /run/aes67-gateway. nqptp runs as a dynamic user, and
+# its shared memory goes when it stops, so this receiver stops with it.
+BindsTo=aes67-gateway.service aes67-nqptp.service
+After=aes67-gateway.service aes67-nqptp.service
+
+[Service]
+Type=simple
+User=aes67-gateway
+Group=aes67-gateway
+LimitRTPRIO=95
+NoNewPrivileges=yes
+# Real-time audio needs the devices, FIFO scheduling and executable memory, so this leaves out
+# ProtectSystem=strict, PrivateDevices, RestrictRealtime and MemoryDenyWriteExecute.
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ExecStart=/bin/sh /opt/aes67-gateway/current/scripts/aes67-airplay-run.sh
+Restart=on-failure
+RestartSec=5

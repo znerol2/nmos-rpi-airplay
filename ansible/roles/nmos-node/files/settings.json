@@ -1,0 +1,12 @@
+{
+  "logging_level": 0,
+  "label": "AirPlay AES67 gateway",
+  "http_port": 3212,
+  "domain": "local.",
+  "registry_version": "v1.3",
+  "connection_port": 3215,
+  "channelmapping_port": 3215,
+  "events_port": -1,
+  "aes67_interface": "ptpmv0",
+  "aes67_adapter": "http://127.0.0.1:8090"
+}

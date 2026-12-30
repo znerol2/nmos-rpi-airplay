@@ -1,0 +1,16 @@
+# The board's settings file: the NMOS node's settings and the gateway's aes67_* keys, which
+# scripts/aes67-settings.py checks at each start. The playbook writes it once; after that it
+# belongs to the operator.
+
+- name: Create the configuration folder
+  ansible.builtin.file:
+    path: "{{ aes67_config }}"
+    state: directory
+    mode: "0755"
+
+- name: Write the first settings file
+  ansible.builtin.copy:
+    src: settings.json
+    dest: "{{ aes67_config }}/settings.json"
+    force: false
+    mode: "0644"

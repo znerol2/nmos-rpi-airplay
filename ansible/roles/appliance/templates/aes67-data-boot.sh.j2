@@ -1,0 +1,21 @@
+#!/bin/sh
+# Mounts the data partition once overlayroot has put the root in RAM (initramfs-tools init-bottom
+# script), and caps that RAM. A partition that fails leaves the flag, and the boot goes on.
+PREREQ="overlayroot"
+prereqs() {
+  echo "$PREREQ"
+}
+case $1 in
+  prereqs)
+    prereqs
+    exit 0
+    ;;
+esac
+. /scripts/functions
+# The apply formats only the partition that this boot found, and only with a reset file.
+device=$(sh /scripts/aes67-data-device.sh "${rootmnt}/media/root-ro" {{ aes67_data_flag }}) &&
+  echo "$device" >{{ aes67_data_device_file }} &&
+  sh /scripts/aes67-data.sh "${rootmnt}" "$device" {{ aes67_data_flag }} ||
+  log_warning_msg "aes67-data: the settings live in RAM for this boot"
+mount -o remount,size={{ aes67_tmpfs_size }} "${rootmnt}/media/root-rw" ||
+  log_warning_msg "aes67-data: can't cap the RAM of the root at {{ aes67_tmpfs_size }}"

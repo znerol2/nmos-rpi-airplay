@@ -1,0 +1,78 @@
+# Turns the page's values into the gateway's own settings: the address for identity.env, which the
+# device role writes, and the keys of the node's settings.json. Every value comes from the checked
+# copy, and none lands in a shell command.
+
+- name: Take the gateway's address and AirPlay name from the page
+  ansible.builtin.set_fact:
+    gateway_lan_ip: "{{ 'dhcp' if page.address == 'dhcp' else page.address.ip }}"
+    gateway_router: "{{ '' if page.address == 'dhcp' else page.address.router }}"
+  when: page.address is defined
+
+- name: Take the AirPlay name from the page
+  ansible.builtin.set_fact:
+    gateway_airplay_name: "{{ page.airplay_name }}"
+  when: page.airplay_name is defined
+
+# AirPlay is advertised on the access point unless the page also allows Ethernet.
+- name: Collect the node settings of the page
+  ansible.builtin.set_fact:
+    page_keys:
+      label: "{{ aes67_default_label }}"
+      aes67_airplay_interface: "{{ '' if page.airplay_on_ethernet | default(false) else 'wlan0' }}"
+
+- name: Collect the node settings that the page names
+  ansible.builtin.set_fact:
+    page_keys: "{{ page_keys | combine({item.value: page[item.key]}) }}"
+  loop: "{{ page_to_node | dict2items }}"
+  when: item.key in page
+
+# The page checks the URL's form, http://host:port.
+- name: Collect the registry address
+  ansible.builtin.set_fact:
+    page_keys: >-
+      {{ page_keys | combine({
+           'registry_address': page.registry_url | regex_replace('^http://(.*):[0-9]+$', '\1'),
+           'registry_port': page.registry_url | regex_replace('^.*:([0-9]+)$', '\1') | int}) }}
+  when: page.registry_url is defined
+
+- name: Read the node's settings
+  ansible.builtin.slurp:
+    src: "{{ aes67_config }}/settings.json"
+  register: node_settings
+
+- name: Write the node's settings
+  ansible.builtin.copy:
+    content: >-
+      {{ (node_settings.content | b64decode | from_json) | dict2items
+         | rejectattr('key', 'in', page_node_keys_owned) | items2dict
+         | combine(page_keys) | to_nice_json }}
+    dest: "{{ aes67_config }}/settings.json"
+    mode: "0644"
+
+- name: Remove the identity of a gateway that isn't set up
+  ansible.builtin.file:
+    path: "{{ aes67_config }}/identity.env"
+    state: absent
+  when: page.address is not defined
+  register: identity_removed
+
+# After a reset, the running gateway would keep its old identity until the next boot. The
+# namespace unit holds the others (PTP, the gateway, the AirPlay receiver). The stop waits, so that
+# the gateway's last save can't bring back the state below.
+- name: Stop the gateway that lost its identity
+  ansible.builtin.command:
+    argv: [systemctl, stop, aes67-netns.service]
+  when: identity_removed is changed or reset_asked
+
+# The node's saved routes belong to the setup that a reset removed.
+- name: Remove the saved state of a gateway that isn't set up
+  ansible.builtin.file:
+    path: "{{ aes67_gateway_state }}/gateway-state.json"
+    state: absent
+  when: page.address is not defined
+
+- name: Remove the reset file, now that the reset is done
+  ansible.builtin.file:
+    path: "{{ aes67_boot }}/reset"
+    state: absent
+  when: reset_asked

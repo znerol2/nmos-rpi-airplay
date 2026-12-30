@@ -1,0 +1,88 @@
+# The access point at image time: what the board needs before the page has run once. It needs the
+# release (the setup page's units) and the configuration folder, so it runs after the gateway
+# role's unpack, switch and units tasks and after the nmos-node role. It needs no board.
+
+- name: Install the packages of the access point
+  ansible.builtin.apt:
+    name: "{{ access_point_packages }}"
+
+# Debian ships this unit disabled. If a base image enabled it, it would load /etc/nftables.conf at
+# boot, which flushes every rule first and would remove the firewall below and NetworkManager's.
+- name: Keep nftables.service from flushing the firewall
+  ansible.builtin.systemd_service:
+    name: nftables
+    enabled: false
+
+# Raspberry Pi OS ships NetworkManager's state with the Wi-Fi radio off. NetworkManager blocks the
+# radio from it at the first start, and systemd-rfkill then saves the block. A base image without
+# the file fails the build. Without the line, NetworkManager's default, radio on, applies.
+- name: Switch the Wi-Fi radio on
+  ansible.builtin.replace:
+    path: /var/lib/NetworkManager/NetworkManager.state
+    regexp: '^WirelessEnabled=false$'
+    replace: WirelessEnabled=true
+    mode: "0644"
+
+- name: Install the firewall unit
+  ansible.builtin.copy:
+    src: aes67-firewall.service
+    dest: /etc/systemd/system/aes67-firewall.service
+    mode: "0644"
+
+# Before the page has run, the access point has no internet and no route to the LAN. The apply
+# writes the file again with the page's choices.
+- name: Write the firewall of an access point with no internet
+  ansible.builtin.template:
+    src: firewall.nft.j2
+    dest: "{{ firewall_file }}"
+    mode: "0644"
+  vars:
+    page: {}
+
+- name: Start the firewall before NetworkManager
+  ansible.builtin.systemd_service:
+    name: aes67-firewall
+    enabled: true
+
+# The name of the page, which phones resolve through the access point's DNS. The apply writes it
+# again, so it is there at every boot of the image and after every apply.
+- name: Answer the page's name with the gateway
+  ansible.builtin.copy:
+    src: aes67-name.conf
+    dest: /etc/NetworkManager/dnsmasq-shared.d/aes67-name.conf
+    mode: "0644"
+
+- name: Create the setup page's group
+  ansible.builtin.group:
+    name: aes67-setup
+    system: true
+
+- name: Create the setup page's user
+  ansible.builtin.user:
+    name: aes67-setup
+    group: aes67-setup
+    system: true
+    create_home: false
+    home: /nonexistent
+    shell: /usr/sbin/nologin
+
+- name: Install the setup page's units
+  ansible.builtin.copy:
+    src: "{{ aes67_home }}/current/scripts/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    remote_src: true
+    mode: "0644"
+  loop: [aes67-setup.socket, aes67-setup.service]
+
+- name: Let the setup page start the apply
+  ansible.builtin.copy:
+    src: "{{ aes67_home }}/current/scripts/aes67-setup.rules"
+    dest: /etc/polkit-1/rules.d/50-aes67-setup.rules
+    remote_src: true
+    mode: "0644"
+
+# The socket starts when wlan0 appears. The service starts with the first request.
+- name: Start the setup page's socket with wlan0
+  ansible.builtin.systemd_service:
+    name: aes67-setup.socket
+    enabled: true

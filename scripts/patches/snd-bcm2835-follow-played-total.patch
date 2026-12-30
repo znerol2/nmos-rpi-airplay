@@ -1,0 +1,449 @@
+Subject: [PATCH] staging: vc04_services: bcm2835-audio: follow the
+ played total
+
+The firmware reports the bytes it played about every 10 ms, from its
+own timer. The counts vary around a period, and they average a little
+below the nominal rate. The driver rounded the total to periods, so the
+difference grew until one report closed no period and the next closed
+two, which ALSA takes as an underrun. With 2 periods of 480 frames at
+48 kHz on a Pi 4, that happened about every 41 minutes.
+
+Report the played total itself, and move the position between reports
+by the time passed, at most 31/16 of a period and never onto the data
+sent. The firmware can drop a report and add it to the next one, two
+periods after the last. A position that stops after one period holds a
+client with timer scheduling back while that report is on its way: the
+client sees too much delay, skips a write, and the queue runs low. If
+no report comes, the position stops at 31/16 of a period. Drop the
+BATCH flag, so that clients can time their writes by the position and
+follow the real playback rate.
+
+Signal a period only once the position ALSA reads has crossed a period
+boundary since the last signal. ALSA takes a signal that finds less
+than a period, after a pause in pointer reads of over half the buffer,
+as a whole buffer played.
+
+Move the position from the start trigger on, not from the first report:
+a client that waits a period after the start would otherwise find
+nothing played, skip its write and let the queue run empty. Ignore
+reports while stopped, and never count more than was sent since
+prepare.
+
+Count a report that covers a whole buffer like any other, at most the
+data sent. A merged report can be that large, and the driver took it as
+an underrun while audio was still queued. ALSA itself still stops the
+stream once it reads the position at the data sent, and ends a drain
+the same way. The removed branch's drain case never ran: the driver has
+no DRAIN_TRIGGER flag, so its drain trigger is never called.
+
+Send the firmware at most a frame less than the buffer past the position
+ALSA last read. The position then can't move a whole buffer between two
+reads, which the indirect helper and ALSA would count as no move.
+
+Keep the byte count of a completion with bit 30 set, at most one
+period, instead of taking the flagged value as a count larger than the
+buffer.
+
+Log late, clipped and stray reports, a failed write and a flagged
+completion, rate-limited, so that the next failure shows its trigger.
+
+Tested on: Raspberry Pi 4 Model B, 6.18.65+rpt-rpi-v8, PipeWire 1.4.2 with
+timer scheduling and 2 periods of 480 frames
+---
+--- a/drivers/staging/vc04_services/bcm2835-audio/bcm2835-pcm.c
++++ b/drivers/staging/vc04_services/bcm2835-audio/bcm2835-pcm.c
+@@ -8,11 +8,15 @@
+ 
+ #include "bcm2835.h"
+ 
+-/* hardware definition */
++/*
++ * Hardware definition. No SNDRV_PCM_INFO_BATCH: the pointer callback moves
++ * the position between the firmware's reports (see bcm2835_played_now()), so
++ * clients can time their writes by it.
++ */
+ static const struct snd_pcm_hardware snd_bcm2835_playback_hw = {
+ 	.info = (SNDRV_PCM_INFO_INTERLEAVED | SNDRV_PCM_INFO_BLOCK_TRANSFER |
+ 		 SNDRV_PCM_INFO_MMAP | SNDRV_PCM_INFO_MMAP_VALID |
+-		 SNDRV_PCM_INFO_SYNC_APPLPTR | SNDRV_PCM_INFO_BATCH),
++		 SNDRV_PCM_INFO_SYNC_APPLPTR),
+ 	.formats = SNDRV_PCM_FMTBIT_U8 | SNDRV_PCM_FMTBIT_S16_LE,
+ 	.rates = SNDRV_PCM_RATE_CONTINUOUS | SNDRV_PCM_RATE_8000_192000,
+ 	.rate_min = 8000,
+@@ -29,7 +33,7 @@
+ static const struct snd_pcm_hardware snd_bcm2835_playback_spdif_hw = {
+ 	.info = (SNDRV_PCM_INFO_INTERLEAVED | SNDRV_PCM_INFO_BLOCK_TRANSFER |
+ 		 SNDRV_PCM_INFO_MMAP | SNDRV_PCM_INFO_MMAP_VALID |
+-		 SNDRV_PCM_INFO_SYNC_APPLPTR | SNDRV_PCM_INFO_BATCH),
++		 SNDRV_PCM_INFO_SYNC_APPLPTR),
+ 	.formats = SNDRV_PCM_FMTBIT_S16_LE,
+ 	.rates = SNDRV_PCM_RATE_CONTINUOUS | SNDRV_PCM_RATE_44100 |
+ 	SNDRV_PCM_RATE_48000,
+@@ -49,36 +53,142 @@
+ 	kfree(runtime->private_data);
+ }
+ 
++static s64 bcm2835_period_us(struct snd_pcm_substream *substream)
++{
++	struct snd_pcm_runtime *runtime = substream->runtime;
++
++	return div_u64((u64)runtime->period_size * USEC_PER_SEC,
++		       runtime->rate);
++}
++
++/*
++ * The bytes played by now: the reported total plus the time since the start
++ * or the last report, at the stream rate. The firmware can drop a report and
++ * add it to the next one, two periods after the last, so the estimate runs
++ * on to 31/16 of a period, below the smallest such report seen (3748 bytes
++ * for 3840). If no report comes, the position stops there, so it never
++ * leads the reported total by more than that. After a report that confirms
++ * less than the estimate showed, the position holds until the total and the
++ * time since catch up with it. The estimate also stops a frame short of the
++ * data sent, so that only a report can show the queue empty.
++ */
++static u64 bcm2835_played_now(struct bcm2835_alsa_stream *alsa_stream,
++			      struct snd_pcm_runtime *runtime)
++{
++	u64 played, queued, frames, max_frames;
++	unsigned long flags;
++	ktime_t start;
++	s64 ns;
++
++	spin_lock_irqsave(&alsa_stream->lock, flags);
++	played = alsa_stream->played;
++	queued = bytes_to_frames(runtime, alsa_stream->written - played);
++	start = alsa_stream->interpolate_start;
++	spin_unlock_irqrestore(&alsa_stream->lock, flags);
++
++	if (!start || !queued)
++		return played;
++	ns = ktime_to_ns(ktime_sub(ktime_get(), start));
++	if (ns <= 0)
++		return played;
++	frames = mul_u64_u32_div(ns, runtime->rate, NSEC_PER_SEC);
++	max_frames = bytes_to_frames(runtime, alsa_stream->period_size);
++	max_frames = min(max_frames * 31 / 16, queued - 1);
++	return played + frames_to_bytes(runtime, min(frames, max_frames));
++}
++
++/* The position ALSA reads, in bytes since prepare. It never moves back. */
++static u64 bcm2835_position(struct bcm2835_alsa_stream *alsa_stream)
++{
++	struct snd_pcm_runtime *runtime = alsa_stream->substream->runtime;
++
++	/* a report can be smaller than the estimate before it */
++	return max(alsa_stream->reported,
++		   bcm2835_played_now(alsa_stream, runtime));
++}
++
++/*
++ * Tells ALSA that a period passed, once the position it reads has crossed a
++ * period boundary since the last call. ALSA takes a call that finds less than
++ * a period, after a pause in pointer reads of over half the buffer, as a
++ * whole buffer played: an underrun while audio is still queued.
++ */
++static void bcm2835_period_elapsed(struct bcm2835_alsa_stream *alsa_stream)
++{
++	struct snd_pcm_substream *substream = alsa_stream->substream;
++	unsigned int period;
++
++	snd_pcm_stream_lock(substream);
++	/* the stream can have stopped since the report was counted */
++	period = alsa_stream->period_size;
++	if (period && snd_pcm_running(substream) &&
++	    div_u64(bcm2835_position(alsa_stream), period) >
++	    alsa_stream->signaled_period) {
++		snd_pcm_period_elapsed_under_stream_lock(substream);
++		/* the pointer callback just stored the position ALSA read */
++		alsa_stream->signaled_period =
++			div_u64(alsa_stream->reported, period);
++	}
++	snd_pcm_stream_unlock(substream);
++}
++
++/*
++ * The firmware reports the bytes it played about every 10 ms. The counts vary
++ * around a period (1864 to 2020 bytes for 1920 on a Pi 4), and they average a
++ * little below the nominal rate. So the position follows the reported total
++ * itself, never a rounded one: rounding to periods lets the difference grow
++ * until one report closes no period and the next closes two, which ALSA
++ * takes as an underrun.
++ */
+ void bcm2835_playback_fifo(struct bcm2835_alsa_stream *alsa_stream,
+ 			   unsigned int bytes)
+ {
+ 	struct snd_pcm_substream *substream = alsa_stream->substream;
+-	unsigned int pos;
++	struct device *dev = alsa_stream->chip->dev;
++	u64 played = 0, written = 0;
++	ktime_t now = ktime_get();
++	unsigned int counted = 0;
++	unsigned long flags;
++	s64 gap_us = 0;
++	bool running;
+ 
+ 	if (!alsa_stream->period_size)
+ 		return;
+ 
+-	if (bytes >= alsa_stream->buffer_size) {
+-		snd_pcm_stream_lock(substream);
+-		snd_pcm_stop(substream,
+-			     alsa_stream->draining ?
+-			     SNDRV_PCM_STATE_SETUP :
+-			     SNDRV_PCM_STATE_XRUN);
+-		snd_pcm_stream_unlock(substream);
++	/*
++	 * The stop message doesn't wait for the firmware, so a report on the
++	 * old data can arrive after the stop. Ignore it, and never count more
++	 * than was sent since prepare: a larger total would move the position
++	 * past the stream's own data, which ALSA takes as an underrun. A late
++	 * report can cover a whole buffer, so its size alone is no sign of an
++	 * underrun.
++	 */
++	spin_lock_irqsave(&alsa_stream->lock, flags);
++	running = alsa_stream->running;
++	if (running) {
++		gap_us = ktime_us_delta(now, alsa_stream->interpolate_start);
++		counted = min_t(u64, bytes,
++				alsa_stream->written - alsa_stream->played);
++		alsa_stream->played += counted;
++		alsa_stream->interpolate_start = now;
++		played = alsa_stream->played;
++		written = alsa_stream->written;
++	}
++	spin_unlock_irqrestore(&alsa_stream->lock, flags);
++
++	if (!running) {
++		dev_info_ratelimited(dev, "report of %u bytes while stopped\n",
++				     bytes);
+ 		return;
+ 	}
+ 
+-	pos = atomic_read(&alsa_stream->pos);
+-	pos += bytes;
+-	pos %= alsa_stream->buffer_size;
+-	atomic_set(&alsa_stream->pos, pos);
++	/* reports come about every period: a late or clipped one is a clue */
++	if (counted < bytes || 2 * gap_us > 3 * bcm2835_period_us(substream))
++		dev_info_ratelimited(dev,
++				     "report of %u bytes after %lld us: %u counted, %llu of %llu played\n",
++				     bytes, gap_us, counted, played, written);
+ 
+-	alsa_stream->period_offset += bytes;
+-	alsa_stream->interpolate_start = ktime_get();
+-	if (alsa_stream->period_offset >= alsa_stream->period_size) {
+-		alsa_stream->period_offset %= alsa_stream->period_size;
+-		snd_pcm_period_elapsed(substream);
+-	}
++	bcm2835_period_elapsed(alsa_stream);
+ }
+ 
+ /* open callback */
+@@ -118,6 +228,7 @@
+ 	alsa_stream->chip = chip;
+ 	alsa_stream->substream = substream;
+ 	alsa_stream->idx = idx;
++	spin_lock_init(&alsa_stream->lock);
+ 
+ 	err = bcm2835_audio_open(alsa_stream);
+ 	if (err) {
+@@ -197,6 +308,7 @@
+ 	struct bcm2835_chip *chip = snd_pcm_substream_chip(substream);
+ 	struct snd_pcm_runtime *runtime = substream->runtime;
+ 	struct bcm2835_alsa_stream *alsa_stream = runtime->private_data;
++	unsigned long flags;
+ 	int channels;
+ 	int err;
+ 
+@@ -220,13 +332,26 @@
+ 	alsa_stream->pcm_indirect.hw_buffer_size =
+ 		alsa_stream->pcm_indirect.sw_buffer_size =
+ 		snd_pcm_lib_buffer_bytes(substream);
++	/*
++	 * Send at most a frame less than the buffer past the position ALSA
++	 * last read, so that the position can't move a whole buffer between
++	 * two reads: the helper and ALSA would take that as no move at all.
++	 */
++	alsa_stream->pcm_indirect.hw_queue_size =
++		snd_pcm_lib_buffer_bytes(substream) -
++		frames_to_bytes(runtime, 1);
+ 
+ 	alsa_stream->buffer_size = snd_pcm_lib_buffer_bytes(substream);
+ 	alsa_stream->period_size = snd_pcm_lib_period_bytes(substream);
+-	atomic_set(&alsa_stream->pos, 0);
+-	alsa_stream->period_offset = 0;
++	spin_lock_irqsave(&alsa_stream->lock, flags);
++	alsa_stream->running = false;
++	alsa_stream->written = 0;
++	alsa_stream->played = 0;
++	alsa_stream->interpolate_start = 0;
++	spin_unlock_irqrestore(&alsa_stream->lock, flags);
++	alsa_stream->reported = 0;
++	alsa_stream->signaled_period = 0;
+ 	alsa_stream->draining = false;
+-	alsa_stream->interpolate_start = ktime_get();
+ 
+ 	return 0;
+ }
+@@ -237,8 +362,19 @@
+ 	struct snd_pcm_runtime *runtime = substream->runtime;
+ 	struct bcm2835_alsa_stream *alsa_stream = runtime->private_data;
+ 	void *src = (void *)(substream->runtime->dma_area + rec->sw_data);
++	unsigned long flags;
++	int err;
+ 
+-	bcm2835_audio_write(alsa_stream, bytes, src);
++	/* first: the firmware can report the bytes before the write ends */
++	spin_lock_irqsave(&alsa_stream->lock, flags);
++	alsa_stream->written += bytes;
++	spin_unlock_irqrestore(&alsa_stream->lock, flags);
++
++	err = bcm2835_audio_write(alsa_stream, bytes, src);
++	if (err < 0)
++		dev_info_ratelimited(alsa_stream->chip->dev,
++				     "write of %zu bytes failed: %d\n",
++				     bytes, err);
+ }
+ 
+ static int snd_bcm2835_pcm_ack(struct snd_pcm_substream *substream)
+@@ -251,19 +387,41 @@
+ 						  snd_bcm2835_pcm_transfer);
+ }
+ 
++/*
++ * The position moves from the start on, not from the first report: a client
++ * that waits a period after the start would otherwise find nothing played,
++ * skip its write and let the queue run empty.
++ */
++static void bcm2835_set_running(struct bcm2835_alsa_stream *alsa_stream,
++				bool running)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&alsa_stream->lock, flags);
++	alsa_stream->running = running;
++	alsa_stream->interpolate_start = running ? ktime_get() : 0;
++	spin_unlock_irqrestore(&alsa_stream->lock, flags);
++}
++
+ /* trigger callback */
+ static int snd_bcm2835_pcm_trigger(struct snd_pcm_substream *substream, int cmd)
+ {
+ 	struct snd_pcm_runtime *runtime = substream->runtime;
+ 	struct bcm2835_alsa_stream *alsa_stream = runtime->private_data;
++	int err;
+ 
+ 	switch (cmd) {
+ 	case SNDRV_PCM_TRIGGER_START:
+-		return bcm2835_audio_start(alsa_stream);
++		bcm2835_set_running(alsa_stream, true);
++		err = bcm2835_audio_start(alsa_stream);
++		if (err)
++			bcm2835_set_running(alsa_stream, false);
++		return err;
+ 	case SNDRV_PCM_TRIGGER_DRAIN:
+ 		alsa_stream->draining = true;
+ 		return bcm2835_audio_drain(alsa_stream);
+ 	case SNDRV_PCM_TRIGGER_STOP:
++		bcm2835_set_running(alsa_stream, false);
+ 		return bcm2835_audio_stop(alsa_stream);
+ 	default:
+ 		return -EINVAL;
+@@ -276,28 +434,13 @@
+ {
+ 	struct snd_pcm_runtime *runtime = substream->runtime;
+ 	struct bcm2835_alsa_stream *alsa_stream = runtime->private_data;
+-	ktime_t now = ktime_get();
++	u32 pos;
+ 
+-	/* Give userspace better delay reporting by interpolating between GPU
+-	 * notifications, assuming audio speed is close enough to the clock
+-	 * used for ktime
+-	 */
+-
+-	if ((ktime_to_ns(alsa_stream->interpolate_start)) &&
+-	    (ktime_compare(alsa_stream->interpolate_start, now) < 0)) {
+-		u64 interval =
+-			(ktime_to_ns(ktime_sub(now,
+-				alsa_stream->interpolate_start)));
+-		u64 frames_output_in_interval =
+-			div_u64((interval * runtime->rate), 1000000000);
+-		snd_pcm_sframes_t frames_output_in_interval_sized =
+-			-frames_output_in_interval;
+-		runtime->delay = frames_output_in_interval_sized;
+-	}
+-
++	alsa_stream->reported = bcm2835_position(alsa_stream);
++	div_u64_rem(alsa_stream->reported, alsa_stream->buffer_size, &pos);
+ 	return snd_pcm_indirect_playback_pointer(substream,
+-		&alsa_stream->pcm_indirect,
+-		atomic_read(&alsa_stream->pos));
++						 &alsa_stream->pcm_indirect,
++						 pos);
+ }
+ 
+ /* operators */
+--- a/drivers/staging/vc04_services/bcm2835-audio/bcm2835-vchiq.c
++++ b/drivers/staging/vc04_services/bcm2835-audio/bcm2835-vchiq.c
+@@ -91,6 +91,26 @@
+ 	struct vc_audio_msg m = { .type = type };
+ 
+ 	return bcm2835_audio_send_msg(instance, &m, wait);
++}
++
++/*
++ * The firmware sets bit 30 of the count in some completions (seen on a Pi 4
++ * when its queue ran empty). Taken as a byte count, the value is larger than
++ * the buffer and stops the stream. Keep the byte count, at most one period:
++ * a flagged count was one frame above a period, past the data ALSA had
++ * queued.
++ */
++static u32 completed_bytes(struct bcm2835_audio_instance *instance,
++			   struct vc_audio_msg *m)
++{
++	u32 count = m->complete.count;
++
++	if (!(count & BIT(30)))
++		return count;
++	count &= ~BIT(30);
++	dev_info_ratelimited(instance->dev,
++			     "completion with bit 30 set, count %u\n", count);
++	return min(count, instance->alsa_stream->period_size);
+ }
+ 
+ static int audio_vchi_callback(struct vchiq_instance *vchiq_instance,
+@@ -116,7 +136,7 @@
+ 			dev_err(instance->dev, "invalid cookie\n");
+ 		else
+ 			bcm2835_playback_fifo(instance->alsa_stream,
+-					      m->complete.count);
++					      completed_bytes(instance, m));
+ 	} else {
+ 		dev_err(instance->dev, "unexpected callback type=%d\n", m->type);
+ 	}
+--- a/drivers/staging/vc04_services/bcm2835-audio/bcm2835.h
++++ b/drivers/staging/vc04_services/bcm2835-audio/bcm2835.h
+@@ -76,12 +76,19 @@
+ 
+ 	int draining;
+ 
+-	atomic_t pos;
+-	unsigned int period_offset;
+ 	unsigned int buffer_size;
+ 	unsigned int period_size;
+-	ktime_t interpolate_start;
+ 
++	spinlock_t lock;	/* guards the next four */
++	bool running;		/* from the start trigger to the stop */
++	u64 written;		/* bytes sent to the firmware since prepare */
++	u64 played;		/* bytes reported as played since prepare */
++	ktime_t interpolate_start;	/* start or last report; 0 if stopped */
++
++	/* under the stream lock, or in prepare while stopped */
++	u64 reported;		/* the position last given to ALSA, in bytes */
++	u64 signaled_period;	/* its period at the last period call */
++
+ 	struct bcm2835_audio_instance *instance;
+ 	int idx;
+ };

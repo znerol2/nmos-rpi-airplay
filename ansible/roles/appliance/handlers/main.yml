@@ -1,0 +1,5 @@
+- name: Rebuild the initramfs
+  ansible.builtin.command:
+    cmd: update-initramfs -u -k all
+  when: aes67_initramfs
+  changed_when: true

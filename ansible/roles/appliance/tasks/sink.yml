@@ -1,0 +1,19 @@
+# The analog driver of the appliance follows the board's model at each load of the module: the
+# root is in RAM, so a driver copied into /lib/modules would be gone at the boot that should load
+# it. The table comes from the device role's model data, so the facts stay in one place.
+
+- name: Write the analog driver of each model
+  ansible.builtin.copy:
+    content: |
+      {% for model, facts in models.items() %}
+      {{ model }}={{ facts.sink_driver }}
+      {% endfor %}
+    dest: "{{ aes67_config }}/sink-driver"
+    mode: "0644"
+
+- name: Load the analog driver through the model's table
+  ansible.builtin.copy:
+    content: |
+      install snd_bcm2835 /bin/sh {{ aes67_home }}/current/scripts/aes67-sink-driver.sh $CMDLINE_OPTS
+    dest: /etc/modprobe.d/aes67-sink.conf
+    mode: "0644"

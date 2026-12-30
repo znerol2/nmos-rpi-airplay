@@ -1,0 +1,12 @@
+# Installs the libraries that nqptp and shairport-sync of the release need. The release lists their
+# packages in airplay-packages.txt. This role runs after the release is unpacked and checked.
+# aes67-nqptp.service starts at boot with the other units of the release.
+
+- name: Read the packages of the AirPlay programs
+  ansible.builtin.slurp:
+    src: "{{ release_dir }}/airplay-packages.txt"
+  register: airplay_packages
+
+- name: Install the packages of the AirPlay programs
+  ansible.builtin.apt:
+    name: "{{ (airplay_packages.content | b64decode).split() }}"

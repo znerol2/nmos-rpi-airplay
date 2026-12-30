@@ -1,0 +1,32 @@
+nmos-rpi-airplay
+Copyright 2026 The nmos-rpi-airplay authors
+
+This product is licensed under the Apache License, Version 2.0. See LICENSE.
+
+This project builds on or deploys third-party software, including
+shairport-sync, nqptp, nmos-cpp and Avahi. Those components are not
+relicensed by this file. Each keeps its own license, and you must follow it
+when you build, deploy or distribute them. Check each component's license
+before distributing a combined work.
+
+The files in `scripts/patches/` are patches to other projects. Each patch
+changes the code of its project and stays under that project's license, not
+under this repository's Apache License. The patches are:
+
+- `pipewire-*.patch` (three files) change PipeWire.
+- `shairport-sync-5.6.3-client-name.patch` and
+  `shairport-sync-5.6.3-initial-volume.patch` change shairport-sync.
+- `snd-bcm2835-follow-played-total.patch` changes the `snd-bcm2835` audio
+  driver in the Raspberry Pi Linux kernel. The Linux kernel is licensed under
+  GPL-2.0, so this patch is GPL-2.0.
+
+The design guidelines of the settings page (`setup/DESIGN.md`) adapt
+principles, in their own words, from these sources:
+
+- charles-skills by Charles Liu, https://github.com/LemonFace0309/charles-skills,
+  MIT License.
+- charles-unslop in that repository, adapted from unslop by Damir
+  Sokolovsky, https://github.com/heydamir/unslop, licensed under CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/.
+
+No text or code from these sources is copied into this repository.

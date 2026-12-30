@@ -1,0 +1,83 @@
+# Nobody logs in with a password, and nobody gets root. The gateway user reads the journal and
+# logs in with the SSH key from the setup page, which the apply writes.
+
+# raspinfo needs sudo, and apt removes it with it, and with it the two meta packages raspi-utils
+# and rpi-eeprom. Their programs, such as vcgencmd, are in raspi-utils-core and the like, which
+# stay. The package refuses to go while root has no password, which is how the appliance wants it.
+- name: Remove the programs that give a login or root access
+  ansible.builtin.apt:
+    name: [sudo, userconf-pi]
+    state: absent
+    purge: true
+  environment:
+    SUDO_FORCE_REMOVE: "yes"
+
+- name: Remove the user and the sudo rule of the base image
+  ansible.builtin.user:
+    name: pi
+    state: absent
+    remove: true
+
+- name: Remove what is left of the base image's login setup
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/sudoers.d/010_pi-nopasswd
+    - /etc/ssh/sshd_config.d/rename_user.conf
+
+- name: Add the maintenance user
+  ansible.builtin.user:
+    name: gateway
+    uid: 1000
+    shell: /bin/bash
+    password: "*"
+    groups: [systemd-journal]
+    append: true
+
+# The keys are in a folder of root, not in the user's home, where the user could swap the file or
+# the folder. The first match of an sshd option wins, and the drop-in folder comes first. The host
+# key is on the data partition, so clients know the board after a reboot, and sshd reads no other.
+- name: Create the folder of the keys
+  ansible.builtin.file:
+    path: "{{ aes67_ssh_keys }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Allow SSH logins with a key for the maintenance user only
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/50-aes67-appliance.conf
+    content: |
+      PasswordAuthentication no
+      AllowUsers gateway
+      AuthorizedKeysFile {{ aes67_ssh_keys }}/%u
+      HostKey {{ aes67_data }}/ssh/ssh_host_ed25519_key
+    mode: "0644"
+
+# Each boot counts as the first one, and both would make host keys in RAM at every boot. sshd
+# reads only the key on the data partition, and ssh.service only wants these units.
+- name: Mask the base image's host key units
+  ansible.builtin.file:
+    src: /dev/null
+    dest: "/etc/systemd/system/{{ item }}"
+    state: link
+    force: true
+  loop: [regenerate_ssh_host_keys.service, sshd-keygen.service]
+
+# Imager writes cloud-init files to the boot partition, and the disabled cloud-init ignores them.
+- name: Turn off cloud-init
+  ansible.builtin.copy:
+    dest: /etc/cloud/cloud-init.disabled
+    content: ""
+    force: false
+    mode: "0644"
+
+# Only the gateway's own AirPlay receiver plays, and it starts with the gateway.
+- name: Keep the live shairport-sync off
+  ansible.builtin.file:
+    src: /dev/null
+    dest: /etc/systemd/system/shairport-sync.service
+    state: link
+    force: true

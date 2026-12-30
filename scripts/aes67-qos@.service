@@ -1,0 +1,16 @@
+[Unit]
+Description=Traffic priority for the AES67 stream on %i
+BindsTo=sys-subsystem-net-devices-%i.device
+After=sys-subsystem-net-devices-%i.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /opt/aes67-gateway/current/scripts/aes67-qos.sh start %i
+ExecStop=/bin/sh /opt/aes67-gateway/current/scripts/aes67-qos.sh stop %i
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+
+[Install]
+WantedBy=sys-subsystem-net-devices-%i.device

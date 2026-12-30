@@ -1,0 +1,66 @@
+# One PipeWire graph in the macvlan namespace, the namespace that owns the RTP sockets.
+#   shairport-sync (host namespace, through the socket path) --pipewire-alsa--> its stream
+#   stream --> sender-input (pw-cat) --> aes67-sender (PTP-clocked RTP sender)
+#   stream --\
+#             +--(one route at a time, links made only by aes67-route.sh)--> alsa-hw0
+#   rtp-rx --/   (the receiver the adapter starts for each activation)
+# alsa-hw0, the analog output, is the only node that can drive the graph, so it drives it
+# whatever the route: the sink settings and the Pi 4 driver patch rely on that, and the runner
+# checks it at start. Its buffer is 2 periods of 480 frames with interrupt-based scheduling
+# (timer scheduling is off); the runner sets the numbers from settings.json.
+context.properties = {
+    core.daemon = true
+    core.name = gateway-audio
+    default.clock.rate = 48000
+    default.clock.quantum = 480
+    default.clock.min-quantum = 480
+    default.clock.max-quantum = 480
+    mem.allow-mlock = false
+    support.dbus = false
+    log.level = 3
+}
+context.spa-libs = {
+    audio.convert.* = audioconvert/libspa-audioconvert
+    api.alsa.*      = alsa/libspa-alsa
+    support.*       = support/libspa-support
+}
+context.objects = [
+    { factory = adapter
+      args = {
+          factory.name = api.alsa.pcm.sink
+          node.name = alsa-hw0
+          media.class = Audio/Sink
+          api.alsa.path = "hw:0"
+          api.alsa.soft-mixer = true
+          api.alsa.disable-tsched = true
+          audio.rate = 48000
+          audio.channels = 2
+          audio.position = [ FL FR ]
+          api.alsa.period-size = 480
+          api.alsa.period-num = 2
+          api.alsa.headroom = 0
+          node.pause-on-idle = false
+          session.suspend-timeout-seconds = 0
+          object.linger = true
+          node.driver = true
+          priority.driver = 100
+      }
+    }
+]
+context.modules = [
+    { name = libpipewire-module-profiler }
+    { name = libpipewire-module-rt
+      args = { nice.level = -11 rt.prio = 88 rt.time.soft = -1 rt.time.hard = -1 }
+      flags = [ ifexists nofail ] }
+    { name = libpipewire-module-protocol-native
+      args = { server.address = [ "unix:gateway-audio" ] } }
+    { name = libpipewire-module-access
+      args = { access.force = unrestricted } }
+    { name = libpipewire-module-client-node }
+    { name = libpipewire-module-client-device }
+    { name = libpipewire-module-metadata }
+    { name = libpipewire-module-session-manager }
+    { name = libpipewire-module-spa-node-factory }
+    { name = libpipewire-module-adapter }
+    { name = libpipewire-module-link-factory }
+]

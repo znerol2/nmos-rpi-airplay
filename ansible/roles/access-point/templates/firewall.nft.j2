@@ -1,0 +1,39 @@
+{# Variables: page.internet and page.airplay_on_ethernet, false when unset. An open network
+   never routes, whatever page.internet says. #}
+{% set internet = page.internet | default(false) and page.ap_password is defined %}
+{% set airplay_on_ethernet = page.airplay_on_ethernet | default(false) %}
+# The firewall of the Wi-Fi access point (wlan0). Loaded with: nft -f {{ firewall_file }}
+# The first line makes sure the table exists, so the delete never fails, and the delete and the
+# new table load as one step.
+table inet aes67 {}
+delete table inet aes67
+table inet aes67 {
+	chain input {
+		type filter hook input priority filter; policy accept;
+		# A phone reaches the access point's own network, multicast (mDNS) and broadcast (DHCP), and no
+		# address of the host on the other side, such as its Ethernet address.
+		iifname "wlan0" ip daddr != { 10.42.0.0/24, 224.0.0.0/4, 255.255.255.255 } counter drop
+		# Phones on the access point use IPv4 DHCP and mDNS. Over IPv6, wlan0's link-local address
+		# would reach every service of the host, so all IPv6 input from wlan0 is dropped.
+		iifname "wlan0" meta nfproto ipv6 counter drop
+		iifname "wlan0" tcp dport 22 counter drop
+{% if not airplay_on_ethernet %}
+		iifname "eth0" tcp dport 7000 counter drop
+		iifname "eth0" udp dport { 319, 320 } counter drop
+{% endif %}
+	}
+	chain forward {
+		type filter hook forward priority filter; policy accept;
+{% if internet %}
+		iifname "wlan0" meta nfproto ipv6 counter drop
+		oifname "wlan0" meta nfproto ipv6 counter drop
+		iifname "wlan0" ip daddr { 224.0.0.0/4, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16,
+			169.254.0.0/16, 100.64.0.0/10 } counter drop
+		iifname "wlan0" udp dport { 319, 320, 5004 } counter drop
+		iifname "wlan0" udp sport { 319, 320, 5004 } counter drop
+{% else %}
+		iifname "wlan0" counter drop
+		oifname "wlan0" counter drop
+{% endif %}
+	}
+}

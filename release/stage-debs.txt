@@ -1,0 +1,10 @@
+9cb442d3b67cde86dcd2ac98bb0c59834e6a9939378b61d5d51c490cdba0a106 http://archive.raspberrypi.com/debian/pool/main/p/pipewire/pipewire-bin_1.4.2-1+rpt5_arm64.deb
+db0f622b9155a402ed6b604dc3cda30a197a07566c996b3e58431e987eb92cf8 http://archive.raspberrypi.com/debian/pool/main/p/pipewire/libpipewire-0.3-0t64_1.4.2-1+rpt5_arm64.deb
+163fd03ea385ec475827a33e9019270d5a0626132dec3b72dc8c4a5cc1f53116 http://archive.raspberrypi.com/debian/pool/main/p/pipewire/libpipewire-0.3-common_1.4.2-1+rpt5_all.deb
+8982b55e844fbbabf4e5f3237ef3914bd9dd06fdacd0d9b04b17ce3cf936bceb http://archive.raspberrypi.com/debian/pool/main/p/pipewire/libspa-0.2-modules_1.4.2-1+rpt5_arm64.deb
+b27c643ec83ee674427a603774321178dc8210db599ee3417a81968f0554b7af http://archive.raspberrypi.com/debian/pool/main/p/pipewire/libpipewire-0.3-modules_1.4.2-1+rpt5_arm64.deb
+051eab126044223c02cefc58dbcff05aad7f7a6b5d4c0c5f6a62d52286e9b43a http://archive.raspberrypi.com/debian/pool/main/p/pipewire/pipewire-alsa_1.4.2-1+rpt5_arm64.deb
+7a53f5b2f7fdec9ad92f1b3e2e15a3b7e508ba7de015d68f294c2bafeeeab6d0 http://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/w/wireplumber/wireplumber_0.5.8-2_arm64.deb
+708fc6cc892f44ca723969908ab90b174ef1850e1b09713a8892e2f4e3b5cbdc http://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/w/wireplumber/libwireplumber-0.5-0_0.5.8-2_arm64.deb
+56c90caee447f0c9bc9390f822cb1d8ffd37e44041c736e2d8d86040c23547d8 http://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/l/lua5.4/liblua5.4-0_5.4.7-1+b2_arm64.deb
+a8b68f1b592b908f43a8c6330b01d669e853b0c7f9bc6adcf03f55d589ddd3a2 http://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/l/linuxptp/linuxptp_4.2-1+b1_arm64.deb

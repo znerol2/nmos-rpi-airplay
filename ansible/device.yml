@@ -1,0 +1,17 @@
+# Sets up the board that image.yml installed the gateway on, and runs on the board:
+#   ansible-playbook -i <inventory> ansible/device.yml
+# Each host needs gateway_lan_ip and gateway_router, the gateway's own LAN address and the router
+# (see inventory.example.yml). Run it after each image.yml run: it restarts the gateway when it
+# runs another release or identity than the installed one.
+
+- name: Set up the board
+  hosts: all
+  become: true
+  gather_facts: true
+  roles: [device, restart, verify]
+  post_tasks:
+    - name: Say what a first install still needs
+      ansible.builtin.debug:
+        msg: >-
+          After a first install, reboot the board to load the analog driver, the CPU governor and
+          the tuning, then run device.yml again to see each tuning's state.

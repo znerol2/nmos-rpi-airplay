@@ -1,0 +1,27 @@
+[Unit]
+Description=Network namespace aes67-mv with the macvlan ptpmv0 for the AES67 gateway
+Wants=network-online.target
+After=network-online.target
+# The DHCP client runs in the namespace, which this unit deletes and creates again at each start.
+# The client's own unit stays idle unless the gateway takes its address from DHCP.
+Wants=aes67-dhcp.service
+# The identity comes from the setup page. Until the page has saved an address, the gateway stays
+# off, and a skipped unit isn't a failed one.
+ConditionPathExists=/etc/aes67-gateway/identity.env
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /opt/aes67-gateway/current/scripts/aes67-ptp-run.sh up
+ExecStop=/bin/sh /opt/aes67-gateway/current/scripts/aes67-ptp-run.sh down
+# A start of the PTP unit that fails because this unit fails first doesn't try again. So each
+# start of the namespace, a retry too, starts ptp4l, and ptp4l starts the gateway. A Wants= line
+# would make ptp4l's start job start this unit again at once, and the retries would run too fast.
+# The status writer starts the same way, so it runs only in a namespace that exists.
+ExecStartPost=/usr/bin/systemctl --no-block start aes67-ptp aes67-status
+# eth0 may come up after the script's 60 s wait.
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+# The setup that depends on the board: the identity from its serial, and the analog driver and its
+# sink settings for its model. It runs on the board.
+
+- name: Name the board and the host
+  ansible.builtin.import_tasks: name.yml
+
+- name: Set up the analog driver and the identity
+  ansible.builtin.import_tasks: setup.yml

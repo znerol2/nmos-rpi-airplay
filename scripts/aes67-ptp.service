@@ -1,0 +1,31 @@
+[Unit]
+Description=PTP follower for the AES67 gateway (ptp4l, client only, in the namespace aes67-mv)
+# The namespace has its own unit, so a ptp4l restart keeps it.
+BindsTo=aes67-netns.service
+After=aes67-netns.service
+# The gateway stops when ptp4l exits, and starts again with each new ptp4l.
+Wants=aes67-gateway.service
+
+[Service]
+Type=simple
+User=aes67-ptp
+Group=aes67-ptp
+NetworkNamespacePath=/run/netns/aes67-mv
+# Setting the clock, and the PTP ports 319 and 320.
+AmbientCapabilities=CAP_SYS_TIME CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_SYS_TIME CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+# The sockets. The group aes67-ptp may enter the folder and ask the read-only socket.
+RuntimeDirectory=aes67-ptp
+RuntimeDirectoryMode=0750
+ExecStart=/bin/sh /opt/aes67-gateway/current/scripts/aes67-ptp-start.sh
+Restart=always
+RestartSec=5
+# Exit status 2 is a setting that ptp4l can't use: a restart would fail the same way.
+RestartPreventExitStatus=2
+
+[Install]
+WantedBy=multi-user.target

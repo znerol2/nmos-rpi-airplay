@@ -1,0 +1,55 @@
+[Unit]
+Description=AirPlay to AES67 gateway (PipeWire graph, sender, adapter and NMOS node)
+# When ptp4l exits for any reason, the gateway stops while the namespace still exists. The PTP
+# unit starts it again with the next ptp4l.
+BindsTo=aes67-ptp.service
+After=aes67-ptp.service
+# remove /opt/aes67-gateway/enabled to switch the gateway off without touching the unit
+ConditionPathExists=/opt/aes67-gateway/enabled
+# A few ptp4l restarts stay within the limit. Starts that keep failing end in a failed unit. A
+# gateway that waits for a DHCP lease fails after 120 s and starts again 5 s later, so a start
+# falls every 125 s and 5 of them fit in the interval: a DHCP server that is away for as long as
+# it takes keeps the gateway trying, and 3 more starts stay free for ptp4l restarts.
+StartLimitIntervalSec=600
+StartLimitBurst=8
+
+[Service]
+# The runner tells systemd it is ready once the capture, the sender, the adapter, the Node API
+# and the start-up route work.
+Type=notify
+NotifyAccess=all
+User=aes67-gateway
+Group=aes67-gateway
+# The PTP sockets, the analog output and the firmware's throttle flags.
+SupplementaryGroups=aes67-ptp audio video
+NetworkNamespacePath=/run/netns/aes67-mv
+RuntimeDirectory=aes67-gateway
+StateDirectory=aes67-gateway
+# The storm snapshots, in the root's RAM on the appliance.
+LogsDirectory=aes67-gateway
+ConfigurationDirectory=aes67-gateway
+# The PipeWire data loop and the sender run at real-time priority.
+LimitRTPRIO=95
+LimitMEMLOCK=infinity
+NoNewPrivileges=yes
+# Real-time audio needs the devices, FIFO scheduling and executable memory, so this leaves out
+# ProtectSystem=strict, PrivateDevices, RestrictRealtime and MemoryDenyWriteExecute.
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ExecStart=/bin/sh /opt/aes67-gateway/current/scripts/aes67-gateway-run.sh
+# The AirPlay receiver starts once the gateway is ready. A dependency in [Unit] would also start it
+# during the gateway's restart wait, and the receiver would then start the gateway at once.
+ExecStartPost=+/usr/bin/systemctl --no-block start aes67-airplay.service
+Restart=on-failure
+RestartSec=5
+# Exit status 2 is a setting the gateway can't use: a restart would fail the same way.
+RestartPreventExitStatus=2
+# The runner waits up to 120 s for a DHCP lease and up to 300 s for the clock (CLOCK_WAIT_S), then
+# about 25 s for the rest: 445 s, and a margin of 35 s.
+TimeoutStartSec=480
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

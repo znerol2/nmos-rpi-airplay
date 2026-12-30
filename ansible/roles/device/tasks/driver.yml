@@ -1,0 +1,42 @@
+# The patched driver goes to updates/, which depmod puts before the stock module. The board loads
+# the chosen driver at its next boot, and device.yml says so.
+
+- name: Install the patched driver
+  when: sink_driver == 'patched'
+  block:
+    - name: Look for the patched driver of the running kernel in the release
+      ansible.builtin.stat:
+        path: "{{ aes67_home }}/current/modules/{{ ansible_kernel }}/snd-bcm2835.ko"
+      register: patched_driver
+
+    - name: Check that the release has the patched driver
+      ansible.builtin.assert:
+        that: patched_driver.stat.exists
+        fail_msg: the release has no patched snd-bcm2835 for the kernel {{ ansible_kernel }}
+
+    - name: Create the folder of updated modules
+      ansible.builtin.file:
+        path: "/lib/modules/{{ ansible_kernel }}/updates"
+        state: directory
+        mode: "0755"
+
+    - name: Copy the patched driver
+      ansible.builtin.copy:
+        src: "{{ patched_driver.stat.path }}"
+        dest: "/lib/modules/{{ ansible_kernel }}/updates/snd-bcm2835.ko"
+        remote_src: true
+        mode: "0644"
+      register: driver_install
+
+- name: Remove the patched driver
+  ansible.builtin.file:
+    path: "/lib/modules/{{ ansible_kernel }}/updates/snd-bcm2835.ko"
+    state: absent
+  when: sink_driver == 'stock'
+  register: driver_removal
+
+- name: Update the module list
+  ansible.builtin.command:
+    cmd: depmod {{ ansible_kernel }}
+  changed_when: true
+  when: driver_install is changed or driver_removal is changed

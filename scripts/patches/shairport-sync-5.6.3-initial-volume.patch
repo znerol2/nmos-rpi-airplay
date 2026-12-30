@@ -1,0 +1,37 @@
+--- a/player.c
++++ b/player.c
+@@ -3395,6 +3395,8 @@
+   statistics_column++;
+ }
+ 
++uint64_t ignore_sender_volume_until_ns = 0; // local patch (2026-12-10)
++
+ double suggested_volume(rtsp_conn_info *conn) {
+   double response = config.airplay_volume;
+   if ((conn != NULL) && (conn->own_airplay_volume_set != 0)) {
+@@ -3823,7 +3825,10 @@
+   // if not already set, set the volume to the pending_airplay_volume, if any, or otherwise to the
+   // suggested volume.
+ 
+-  double initial_volume = suggested_volume(conn);
++  // Local patch (2026-12-10): a session starts at default_airplay_volume, not at the volume that the sender sent at connect (the Mac sends -20 dB).
++  // Later volume changes from the sender still apply through player_volume().
++  double initial_volume = config.default_airplay_volume;
++  ignore_sender_volume_until_ns = get_absolute_time_in_ns() + 3000000000L; // the sender pushes its volume again right after the start
+   debug(2, "Set initial volume to %.6f.", initial_volume);
+   player_volume(initial_volume, conn); // will contain a cancellation point if asked to wait
+ 
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -3243,7 +3243,10 @@
+     else
+       cp_left = 0;
+ 
+-    if (!strncmp(cp, "volume: ", strlen("volume: "))) {
++    extern uint64_t ignore_sender_volume_until_ns; // local patch (2026-12-10)
++    if (!strncmp(cp, "volume: ", strlen("volume: ")) && get_absolute_time_in_ns() < ignore_sender_volume_until_ns) {
++      debug(2, "Connection %d: sender volume ignored for 3 s after the start.", conn->connection_number);
++    } else if (!strncmp(cp, "volume: ", strlen("volume: "))) {
+       float volume = atof(cp + strlen("volume: "));
+       debug(3, "Connection %d: request to set AirPlay Volume to: %f.", conn->connection_number,
+             volume);

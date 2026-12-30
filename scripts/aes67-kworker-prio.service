@@ -1,0 +1,19 @@
+[Unit]
+Description=Real-time priority for the unbound kernel workers (AES67 gateway)
+After=sysinit.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -B /opt/aes67-gateway/current/scripts/aes67-kworker-prio.py 55
+ExecStopPost=/usr/bin/python3 -B /opt/aes67-gateway/current/scripts/aes67-kworker-prio.py off
+Restart=always
+# Setting the priority of kernel threads needs only CAP_SYS_NICE.
+DynamicUser=yes
+AmbientCapabilities=CAP_SYS_NICE
+CapabilityBoundingSet=CAP_SYS_NICE
+RestartSec=2
+CPUAffinity=0 1
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

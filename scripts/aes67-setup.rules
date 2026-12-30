@@ -1,0 +1,12 @@
+// The setup page's user may start the unit that applies its settings, and do nothing else with
+// systemd units: no stop, no restart, no other unit and no transient unit.
+polkit.addRule(function (action, subject) {
+  if (
+    action.id === "org.freedesktop.systemd1.manage-units" &&
+    subject.user === "aes67-setup" &&
+    action.lookup("unit") === "aes67-apply.service" &&
+    action.lookup("verb") === "start"
+  ) {
+    return polkit.Result.YES;
+  }
+});

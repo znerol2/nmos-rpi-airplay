@@ -1,0 +1,60 @@
+# Unpacks and checks a release in releases/<id>. The id is the start of the tarball's sha256, so a
+# release that is already installed is left alone. A release that fails its check stays in
+# releases/<id>.new, and nothing else changes.
+
+- name: Read the release digest
+  ansible.builtin.stat:
+    path: "{{ gateway_release }}"
+    checksum_algorithm: sha256
+  delegate_to: localhost
+  become: false
+  register: release_file
+
+- name: Name the release after its digest
+  ansible.builtin.set_fact:
+    release_dir: "{{ aes67_home }}/releases/{{ release_file.stat.checksum[:16] }}"
+
+- name: Create the release folder
+  ansible.builtin.file:
+    path: "{{ aes67_home }}/releases"
+    state: directory
+    mode: "0755"
+
+- name: Look for the release
+  ansible.builtin.stat:
+    path: "{{ release_dir }}"
+  register: release_present
+
+- name: Unpack and check a new release
+  when: not release_present.stat.exists
+  block:
+    - name: Remove what a failed install left
+      ansible.builtin.file:
+        path: "{{ release_dir }}.new"
+        state: absent
+
+    - name: Create the unpack folder
+      ansible.builtin.file:
+        path: "{{ release_dir }}.new"
+        state: directory
+        mode: "0755"
+
+    # Root runs the release's setup steps, so every file belongs to root, and the umask takes
+    # write access away from everyone else, whatever the tarball says. The check refuses the
+    # release if the umask let it through.
+    - name: Unpack the release
+      ansible.builtin.unarchive:
+        src: "{{ gateway_release }}"
+        dest: "{{ release_dir }}.new"
+        extra_opts: [--no-same-owner, --no-same-permissions]
+
+    - name: Check the release
+      ansible.builtin.script:
+        cmd: check-release.py "{{ release_dir }}.new"
+        executable: python3 -IB
+      changed_when: false
+
+    - name: Keep the checked release
+      ansible.builtin.command:
+        cmd: mv -T "{{ release_dir }}.new" "{{ release_dir }}"
+      changed_when: true

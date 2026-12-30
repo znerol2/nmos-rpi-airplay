@@ -1,0 +1,16 @@
+# The units that stay on the housekeeping cores. getty@.service and serial-getty@.service cover the
+# console logins.
+housekeeping_units:
+  - ssh.service
+  - NetworkManager.service
+  - wpa_supplicant.service
+  - avahi-daemon.service
+  - bluetooth.service
+  - cron.service
+  - dbus.service
+  - systemd-journald.service
+  - systemd-logind.service
+  - systemd-udevd.service
+  - getty@.service
+  - serial-getty@.service
+  - user.slice

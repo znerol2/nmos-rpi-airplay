@@ -1,0 +1,11 @@
+[Unit]
+Description=Setup page port on the Wi-Fi access point (AES67 gateway)
+
+[Socket]
+ListenStream=80
+# Only phones on the access point reach the page, not the Ethernet network. The socket stops when
+# wlan0 goes away, and the install line below starts it again when wlan0 comes back.
+BindToDevice=wlan0
+
+[Install]
+WantedBy=sys-subsystem-net-devices-wlan0.device

@@ -1,0 +1,38 @@
+# Checks the installed gateway with the same code that reads it at each start, and lists the
+# state of each tuning. It changes nothing, so it also runs in a dry run.
+
+- name: Check the release in use
+  ansible.builtin.script:
+    cmd: check-release.py {{ aes67_home }}/current
+    executable: python3 -IB
+  changed_when: false
+  check_mode: false
+
+- name: Check the identity
+  ansible.builtin.command:
+    cmd: python3 -IB {{ aes67_home }}/current/scripts/aes67-settings.py identity {{ aes67_config }}
+  register: identity
+  changed_when: false
+  check_mode: false
+
+# A gateway that takes its address from DHCP has no address to check until it has a lease.
+- name: Check the settings
+  ansible.builtin.command:
+    cmd: >-
+      python3 -IB {{ aes67_home }}/current/scripts/aes67-settings.py gateway {{ aes67_config }}
+      /dev/null /run/aes67-gateway/state/gateway-state.json
+  when: "'MODE=dhcp' not in identity.stdout_lines"
+  changed_when: false
+  check_mode: false
+
+- name: Read the state of each tuning
+  ansible.builtin.script:
+    cmd: tuning-status.sh {{ sink_driver }}
+    executable: sh
+  register: tuning
+  changed_when: false
+  check_mode: false
+
+- name: Show the state of each tuning
+  ansible.builtin.debug:
+    msg: "{{ tuning.stdout_lines }}"

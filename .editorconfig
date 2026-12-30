@@ -1,0 +1,7 @@
+# shfmt reads its shell layout from here. tests/format.sh applies it.
+root = true
+
+[*.sh]
+indent_style = space
+indent_size = 2
+switch_case_indent = true

@@ -1,0 +1,15 @@
+# Makes the installed gateway an appliance image, in a chroot of the image: who can log in, how the
+# card boots, which analog driver loads, and the units that apply the setup page's settings at each
+# boot. The step that runs on a board is apply.yml of the playbooks.
+
+- name: Set up the accounts
+  ansible.builtin.import_tasks: accounts.yml
+
+- name: Set up the boot
+  ansible.builtin.import_tasks: boot.yml
+
+- name: Load the analog driver by model
+  ansible.builtin.import_tasks: sink.yml
+
+- name: Install the units
+  ansible.builtin.import_tasks: units.yml

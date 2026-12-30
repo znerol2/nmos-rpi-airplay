@@ -1,0 +1,30 @@
+# A serial made once at random, for a board whose CPU serial can't be read, so that its names and
+# NMOS IDs stay the same at each boot. The machine ID can't stand in on the appliance: it is new
+# at each boot there.
+
+- name: Say that the board's serial can't be read
+  ansible.builtin.debug:
+    msg: >-
+      error: {{ aes67_device_tree }}/serial-number holds no CPU serial, so the names and the NMOS
+      IDs follow the serial stored in {{ aes67_serial_store }}
+
+- name: Make the stored serial once
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.password', '/dev/null', chars=['hexdigits'], length=16) }}"
+    dest: "{{ aes67_serial_store }}"
+    force: false
+    mode: "0644"
+
+- name: Read the stored serial
+  ansible.builtin.slurp:
+    src: "{{ aes67_serial_store }}"
+  register: stored_serial
+
+- name: Take the stored serial
+  ansible.builtin.set_fact:
+    board_serial: "{{ stored_serial.content | b64decode | trim | lower }}"
+
+- name: Check the stored serial
+  ansible.builtin.assert:
+    that: board_serial is match(serial_pattern)
+    fail_msg: "{{ aes67_serial_store }} holds no serial: remove it, and the next apply makes one"

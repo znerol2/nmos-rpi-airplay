@@ -1,0 +1,12 @@
+--- a/player.c
++++ b/player.c
+@@ -5502,6 +5502,9 @@
+ int player_play(rtsp_conn_info *conn) {
+   debug(2, "Connection %d: player_play.", conn->connection_number);
+   export_session_identity(conn);
++  // Local patch: the sender's name for the play hook. Set here only, because the
++  // connection's own thread can free the name while the stop hook runs.
++  setenv("SPS_CLIENT_NAME", conn->ap2_client_name ? conn->ap2_client_name : "", 1);
+   command_start(); // before startup, and before the prepare() method runs
+   // give the output device as much advance warning as possible to get ready
+   // and make sure it's done before launching the player thread

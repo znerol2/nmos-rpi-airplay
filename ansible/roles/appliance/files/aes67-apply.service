@@ -1,0 +1,36 @@
+[Unit]
+Description=Apply the setup page's settings (AES67 gateway)
+After=local-fs.target
+# The namespace unit reads the identity that this writes, and its units read settings.json. It
+# requires this unit (RequiredBy= below), so the gateway never starts on a run that failed halfway.
+# The access point and the page don't depend on it.
+Before=aes67-netns.service
+
+[Service]
+# Not RemainAfterExit: after a run the unit is inactive or failed again, which the page reads
+# as the run's end.
+Type=oneshot
+# Skipped when nothing the apply reads has changed since the last good run.
+ExecCondition=/bin/sh /opt/aes67-gateway/current/scripts/aes67-apply-stamp.sh needed
+ExecStartPre=/bin/sh /opt/aes67-gateway/current/scripts/aes67-apply-stamp.sh begin
+ExecStart=/usr/bin/ansible-playbook -i /opt/aes67-gateway/current/ansible/inventory.local.yml \
+  /opt/aes67-gateway/current/ansible/apply.yml
+ExecStartPost=/bin/sh /opt/aes67-gateway/current/scripts/aes67-apply-stamp.sh finish
+# The run folder holds the checked copy of the page's file and the hash. The state folder keeps
+# the stamp, in the root's RAM, so every boot applies again.
+RuntimeDirectory=aes67-apply
+RuntimeDirectoryMode=0700
+StateDirectory=aes67-apply
+# The stamp hashes the page's file, which holds the Wi-Fi password, so only root reads it.
+StateDirectoryMode=0700
+Environment=HOME=/run/aes67-apply ANSIBLE_HOME=/run/aes67-apply ANSIBLE_NOCOLOR=1
+# The playbook runs from the checked release, and its filter plugin is imported from there.
+Environment=PYTHONDONTWRITEBYTECODE=1
+TimeoutStartSec=15min
+# Keeps the run off the audio cores 2 and 3, like the other housekeeping units.
+AllowedCPUs=0-1
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
+RequiredBy=aes67-netns.service

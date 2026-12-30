@@ -1,0 +1,40 @@
+# Applies what the setup page saved: the access point, the gateway's identity and settings, and
+# the maintenance user's key. aes67-apply.service runs it as root at each boot, and after each save
+# on the page, from the release in use:
+#   ansible-playbook -i inventory.local.yml apply.yml
+# The root is in RAM, so each boot renders these files again. The name and the access point come
+# first, so that a gateway whose later steps fail still has a network and a page. A page value is
+# read only through the checked copy of page.yml.
+
+- name: Apply the setup page's settings
+  hosts: all
+  become: false
+  gather_facts: true
+  gather_subset: [min]
+  # A later failure must not keep the access point's changes from being applied.
+  force_handlers: true
+  vars:
+    # The modprobe hook of the image loads the analog driver for the board's model.
+    aes67_sink_by_model: true
+    # The root is in RAM, so a serial made for a board that can't read its own lives here.
+    aes67_serial_store: "{{ aes67_data }}/fallback-serial"
+  tasks:
+    - name: Format a broken data partition when a reset file asks for it
+      ansible.builtin.import_role: {name: appliance, tasks_from: storage}
+    - name: Read the page's settings and the reset file
+      ansible.builtin.import_role: {name: appliance, tasks_from: page}
+    - name: Name the gateway and the host
+      ansible.builtin.import_role: {name: device, tasks_from: name}
+    - name: Set up the access point
+      ansible.builtin.import_role: {name: access-point, tasks_from: apply}
+    - name: Apply what the access point changed
+      ansible.builtin.meta: flush_handlers
+    - name: Take the gateway's settings from the page
+      ansible.builtin.import_role: {name: appliance, tasks_from: gateway}
+    - name: Set up the sink settings and the identity
+      ansible.builtin.import_role: {name: device, tasks_from: setup}
+    - name: Set up the maintenance user's key
+      ansible.builtin.import_role: {name: appliance, tasks_from: access}
+    - name: Restart the gateway when its identity or settings changed
+      ansible.builtin.import_role: {name: restart}
+      when: page.address is defined

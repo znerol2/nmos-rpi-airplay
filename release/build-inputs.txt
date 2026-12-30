@@ -1,0 +1,8 @@
+616a108f0031d7d1506f37fe21cd2cde791b29717ec6f36078ec1dbd78087a42 http://archive.raspberrypi.com/debian/pool/main/p/pipewire/pipewire_1.4.2-1+rpt5.dsc
+aa9098001e1bc2f7742140727e19bcd57812b686840923afda2be6c227b88bf0 http://archive.raspberrypi.com/debian/pool/main/p/pipewire/pipewire_1.4.2.orig.tar.bz2
+30ae62885750f99ce095128ec39ef290d1e39517bca56524f5bdac43c17ac0e7 http://archive.raspberrypi.com/debian/pool/main/p/pipewire/pipewire_1.4.2-1+rpt5.debian.tar.xz
+81aad0ee7481dd6a359b3b125452b7216dcdb53463036081b8cd918ffd494d55 http://archive.raspberrypi.com/debian/pool/main/p/pipewire/libpipewire-0.3-dev_1.4.2-1+rpt5_arm64.deb
+120180f10460dae8aedfb6aa9d7aa3ed37d128b39d0ce98ee8e5070a1c553939 http://archive.raspberrypi.com/debian/pool/main/p/pipewire/libspa-0.2-dev_1.4.2-1+rpt5_arm64.deb
+86b94115efd79619cf707f98ad2bc0d0c844ab48eabd07627c2a417a0db63b12 http://archive.raspberrypi.com/debian/pool/main/l/linux/linux-headers-6.18.65+rpt-common-rpi_6.18.65-1+rpt1_all.deb
+827a367751eb306e467575f583b41fc8f6726c5a1f5814b3c5447dffb9f90985 http://archive.raspberrypi.com/debian/pool/main/l/linux/linux-headers-6.18.65+rpt-rpi-v8_6.18.65-1+rpt1_arm64.deb
+c55633ce095d058b7c9e85f9dcb622ff7dca4e7f54333f09720026e00bce311a http://archive.raspberrypi.com/debian/pool/main/l/linux/linux-kbuild-6.18.65+rpt_6.18.65-1+rpt1_arm64.deb

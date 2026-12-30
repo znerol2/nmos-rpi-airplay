@@ -1,0 +1,17 @@
+[Unit]
+Description=Real-time priority for the VCHIQ kernel threads (AES67 gateway)
+After=sysinit.target
+ConditionPathExists=/dev/vchiq
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /opt/aes67-gateway/current/scripts/aes67-vchiq-prio.sh 90
+ExecStop=/bin/sh /opt/aes67-gateway/current/scripts/aes67-vchiq-prio.sh off
+# Setting the priority of kernel threads needs only CAP_SYS_NICE.
+DynamicUser=yes
+AmbientCapabilities=CAP_SYS_NICE
+CapabilityBoundingSet=CAP_SYS_NICE
+
+[Install]
+WantedBy=multi-user.target

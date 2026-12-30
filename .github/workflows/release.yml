@@ -1,0 +1,107 @@
+# Builds an attested draft release, which the owner checks and publishes, for each annotated v* tag
+# on main.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check that the tag is annotated and on main
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          test "$(git cat-file -t "refs/tags/$TAG")" = tag
+          git merge-base --is-ancestor "refs/tags/$TAG^{commit}" origin/main
+
+      # The build image starts as a private package, so the pull needs the job's token.
+      - name: Log in to the container registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # The two builds must give the same tarball, built for this tag.
+      - name: Build the tarball twice
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ ! -f release/build-image ]; then
+            echo "::error::release/build-image is missing: run the build-image workflow on main, \
+          commit its digest to release/build-image, then tag."
+            exit 1
+          fi
+          if ! grep -qxE 'ghcr\.io/znerol2/[a-z0-9-]+@sha256:[0-9a-f]{64}' release/build-image; then
+            echo "::error::release/build-image must name the build image by its digest"
+            exit 1
+          fi
+          image=$(cat release/build-image)
+          for build in first second; do
+            mkdir "$build"
+            docker run --rm -v "$PWD:/repo:ro" -v "$PWD/$build:/out" "$image" \
+              sh /repo/release/build.sh /out
+          done
+          test "$(jq -r .tag first/manifest.json)" = "$TAG"
+          epoch=$(git log -1 --format=%ct)
+          cd first
+          sha256sum *.tar.gz | (cd ../second && sha256sum -c -)
+          docker run --rm -v "$PWD:/out" -v "$GITHUB_WORKSPACE:/repo:ro" \
+            -e SOURCE_DATE_EPOCH="$epoch" "$image" \
+            sh -c 'python3 -I /repo/release/sbom.py /out/manifest.json >/out/sbom.spdx.json'
+          sha256sum *.tar.gz manifest.json sbom.spdx.json >SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: first/
+          if-no-files-found: error
+
+  attest:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/*
+
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/*.tar.gz
+          sbom-path: release/sbom.spdx.json
+
+  publish:
+    needs: attest
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      - name: Upload the files to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" release/* --draft --verify-tag --repo "$GITHUB_REPOSITORY"

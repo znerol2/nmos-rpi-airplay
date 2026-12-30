@@ -1,0 +1,4 @@
+# The node follows the nmos-cpp layout: braces on their own lines and indented namespaces.
+BasedOnStyle: InheritParentConfig
+BreakBeforeBraces: Allman
+NamespaceIndentation: All

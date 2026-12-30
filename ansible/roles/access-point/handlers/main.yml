@@ -1,0 +1,43 @@
+# The firewall loads first, so the access point never runs on the old rules. Never restart this
+# unit: NetworkManager requires it, so a restart would restart NetworkManager and drop the access
+# point. A reload replaces only this unit's table, and reload-or-restart starts it when it is down.
+- name: Load the firewall
+  ansible.builtin.command:
+    argv: [systemctl, reload-or-restart, aes67-firewall.service]
+
+# nmcli exits with 8 when NetworkManager isn't running, as at the first boot, where it starts
+# later and reads the file itself. The connection goes up only after a reload that worked.
+- name: Reload NetworkManager's connections
+  ansible.builtin.command:
+    argv: [nmcli, connection, reload]
+  register: nm_reload
+  failed_when: nm_reload.rc not in [0, 8]
+  listen: Reload the access point
+
+# A radio that was just switched on may need a few seconds before it offers a device ("No
+# suitable device found"). The wait is bounded, and the profile's autoconnect brings the access
+# point up if it ends, so the apply goes on and says so below.
+- name: Start the access point again
+  ansible.builtin.command:
+    argv: [nmcli, --wait, "20", connection, up, aes67-ap]
+  register: nm_up
+  until: nm_up.rc == 0
+  retries: 5
+  delay: 3
+  failed_when: false
+  when: nm_reload.rc == 0
+  listen: Reload the access point
+
+- name: Say that the access point did not come up
+  ansible.builtin.debug:
+    msg: >-
+      nmcli could not start aes67-ap ({{ nm_up.stderr | default('') | trim }}). The profile
+      autoconnects, so NetworkManager keeps trying.
+  when: nm_up.rc | default(0) != 0
+  listen: Reload the access point
+
+# Last: a handler that fails before the reload would leave the old profile in place, and the
+# country is the one change that waits for the next boot anyway.
+- name: Set the regulatory domain
+  ansible.builtin.command:
+    argv: [iw, reg, set, "{{ page.country | default('00') }}"]

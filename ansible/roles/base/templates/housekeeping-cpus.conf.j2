@@ -1,0 +1,6 @@
+# Keeps this housekeeping unit on cores 0 and 1, so SSH logins, Wi-Fi management and logging stay
+# away from the audio cores 2 and 3. The audio units (aes67-gateway, aes67-ptp) get no such limit:
+# they share system.slice, so the slice itself must stay unrestricted. aes67-nqptp keeps off the
+# audio cores with a limit in its own unit.
+[{{ 'Slice' if item.endswith('.slice') else 'Service' }}]
+AllowedCPUs=0-1

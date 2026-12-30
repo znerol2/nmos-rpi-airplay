@@ -1,0 +1,17 @@
+[Unit]
+Description=Firewall of the Wi-Fi access point (AES67 gateway)
+Before=network-pre.target NetworkManager.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# The file starts with a delete of its own table, so a load replaces the rules in one step and
+# leaves NetworkManager's tables alone.
+ExecStart=/usr/sbin/nft -f /etc/aes67-gateway/firewall.nft
+ExecReload=/usr/sbin/nft -f /etc/aes67-gateway/firewall.nft
+
+[Install]
+# NetworkManager doesn't start without the rules, because the access point would forward a phone
+# to the Ethernet network.
+RequiredBy=NetworkManager.service

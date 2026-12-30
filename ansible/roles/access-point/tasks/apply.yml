@@ -1,0 +1,81 @@
+# The access point at device time. The apply runs it with two facts: gateway_name, the name of this
+# gateway, and page, the page's settings.json (read through the checked copy, and {} before the
+# page has run). Without the page fact the role fails: a missing fact must not read as an unset
+# gateway. The role's handlers apply the changes; the apply flushes them once the access point
+# part is done.
+# Before the page has run, the access point is open and answers every name with the gateway. After
+# it, the access point is WPA2 with the page's password (open when it has none), and the captive
+# answer is gone.
+
+# An undefined page would read as "not set up" below, since a missing key and a missing page look
+# the same to the checks, so the role insists on the fact.
+- name: Check that the apply set the page
+  ansible.builtin.assert:
+    that: page is defined and page is mapping
+    fail_msg: the apply must set the page fact, {} for a gateway that is not set up
+    quiet: true
+
+# These two values reach a modprobe file and a NetworkManager profile that rejects a bad key.
+- name: Check the country and the password
+  ansible.builtin.assert:
+    that:
+      - page.country is not defined or page.country is match('[A-Z]{2}\Z')
+      - >-
+        page.ap_password is not defined or
+        page.ap_password | length in range(8, 64)
+    fail_msg: the country must be two capital letters and the password 8 to 63 characters
+    quiet: true
+
+- name: Write the access point's connection
+  ansible.builtin.template:
+    src: aes67-ap.nmconnection.j2
+    dest: /etc/NetworkManager/system-connections/aes67-ap.nmconnection
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Reload the access point
+
+- name: Answer the page's name with the gateway
+  ansible.builtin.copy:
+    src: aes67-name.conf
+    dest: /etc/NetworkManager/dnsmasq-shared.d/aes67-name.conf
+    mode: "0644"
+  notify: Reload the access point
+
+- name: Answer every name with the gateway until the setup is done
+  ansible.builtin.copy:
+    content: "address=/#/10.42.0.1\n"
+    dest: /etc/NetworkManager/dnsmasq-shared.d/aes67-captive.conf
+    mode: "0644"
+  when: page.country is not defined
+  notify: Reload the access point
+
+- name: Stop answering every name with the gateway once the setup is done
+  ansible.builtin.file:
+    path: /etc/NetworkManager/dnsmasq-shared.d/aes67-captive.conf
+    state: absent
+  when: page.country is defined
+  notify: Reload the access point
+
+# The module takes the country from the next boot on, and the handler sets it now.
+- name: Set the country of the radio
+  ansible.builtin.copy:
+    content: "options cfg80211 ieee80211_regdom={{ page.country }}\n"
+    dest: /etc/modprobe.d/aes67-regdom.conf
+    mode: "0644"
+  when: page.country is defined
+  notify: Set the regulatory domain
+
+- name: Go back to the world domain after a reset
+  ansible.builtin.file:
+    path: /etc/modprobe.d/aes67-regdom.conf
+    state: absent
+  when: page.country is not defined
+  notify: Set the regulatory domain
+
+- name: Write the firewall
+  ansible.builtin.template:
+    src: firewall.nft.j2
+    dest: "{{ firewall_file }}"
+    mode: "0644"
+  notify: Load the firewall
