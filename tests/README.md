@@ -163,7 +163,9 @@ valid for long enough to trust. `rtpgen` and `rtpcap` are the test tools in [Too
   disks with a real partition table, finds partition 3 of the root's own disk with the label
   `aes67-data` or with no filesystem signature, although it has a PARTUUID. It leaves the flag for a
   root on a disk without one, another label, two filesystem signatures, a probe that is ambivalent
-  or fails, no partition 3 or an unclear root. `scripts/aes67-data.sh`, on an ext4 file on a loop
+  or fails, no partition 3 or an unclear root. `scripts/aes67-twin-cards.sh`, on a
+  made-up list of partitions, passes one card and leaves the flag for a second card with the root's
+  disk ID. `scripts/aes67-data.sh`, on an ext4 file on a loop
   device and a root that is an overlay with its changes in a tmpfs, makes each folder with its owner
   and mode and binds it over its service's path; those files survive a new boot, a write elsewhere
   doesn't, a wrong owner is put back, and a broken or missing partition, or a folder that is a link

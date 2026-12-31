@@ -133,5 +133,14 @@ def test_a_reset_file_says_it_waits_only_for_a_partition_that_may_bind_again(
     assert "A reset is waiting" not in header
 
 
+@pytest.mark.parametrize("reset_waiting", [False, True])
+def test_two_cards_with_one_id_ask_the_owner_to_remove_one(start_gateway, reset_waiting):
+    gateway = start_gateway(storage_failed="twins: 2 cards\n", reset_waiting=reset_waiting)
+    header = gateway.get().text.split("</header>")[0]
+    assert '<p class="note">Two cards with the same ID are attached, so the gateway' in header
+    assert "remove one card, then plug it back in." in header
+    assert "Storage failed" not in header and "named reset" not in header
+
+
 def test_a_data_partition_that_mounted_shows_no_note(gateway):
     assert '<p class="note">Storage failed' not in gateway.get().text

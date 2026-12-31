@@ -8,6 +8,7 @@ import auth
 import form_input
 import form_views
 import page
+import storage
 import store
 
 BUSY = page.message_page("Busy", "The gateway is applying the last change. Try again in a minute.")
@@ -114,9 +115,11 @@ def saved_message(stored, settings, page_password_changed):
 
 def reset(server, fields):
     """While the data partition failed, the page's folder is in RAM, and a reset would delete only
-    that copy: the old settings and password would come back once the storage works again."""
-    if page.storage_failed:
-        return 409, page.reset_refused_page()
+    that copy: the old settings and password would come back once the storage works again. With two
+    cards of one ID, the settings may belong to the other card."""
+    refusal = storage.reset_refusal()
+    if refusal:
+        return 409, page.reset_refused_page(refusal)
     if is_applying():
         return 409, BUSY
     server.sessions.end_all()

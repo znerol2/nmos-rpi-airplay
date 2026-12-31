@@ -21,7 +21,7 @@ SINK = f"install snd_bcm2835 /bin/sh {SINK_HOOK} $CMDLINE_OPTS\n"
 INITRAMFS = (
     b"07070100scripts/init-bottom/overlayroot\0 07070100lib/modules/x/kernel/fs/overlay.ko\0"
     b"07070100scripts/init-bottom/aes67-data\0 07070100scripts/aes67-data.sh\0"
-    b"07070100scripts/aes67-data-device.sh\0"
+    b"07070100scripts/aes67-data-device.sh\0 07070100scripts/aes67-twin-cards.sh\0"
 ) + b"".join(b" 07070100usr/bin/" + name.encode() + b"\0" for name in INITRAMFS_COMMANDS)
 # The lines of the base image's config.txt that decide what the Pi 3 and the Pi 4 boot.
 CONFIG = """dtparam=audio=on
@@ -132,6 +132,10 @@ FAULTS = {
     ),
     "initramfs without the data partition": (
         replace("boot/firmware/initramfs8", INITRAMFS.replace(b"init-bottom/aes67-data", b"")),
+        "/boot/firmware/initramfs8",
+    ),
+    "initramfs without the twin card check": (
+        replace("boot/firmware/initramfs8", INITRAMFS.replace(b"cards.sh\0", b"cards.sh FLAG &&")),
         "/boot/firmware/initramfs8",
     ),
     "initramfs with the analog driver": (

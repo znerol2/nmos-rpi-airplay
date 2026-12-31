@@ -49,6 +49,14 @@ The root file system is read-only. overlayroot puts it under a RAM layer (`tmpfs
 the access point, the host name, the gateway's settings and the SSH key again from the page's
 settings.
 
+Every card written from one image has the same disk ID, and the boot command line and `fstab` find
+the root and the boot partition by it. With two such cards attached, for example one in a USB
+reader, the gateway can't tell which one it runs from. So the initramfs first checks that no other
+partition in the kernel's list has the root's disk ID. The apply checks again before it looks for a
+`reset` file, because a USB card may appear late. Once a check finds two cards, the gateway
+mounts no data partition, formats nothing and doesn't reset, and the settings page asks you to
+remove one. A card that appears after the last check isn't seen until the next apply.
+
 The initramfs then finds partition 3 on the disk that the root came from, and uses it only when
 it holds one ext4 filesystem labelled `aes67-data`, or when `wipefs` and `blkid -p` agree that it
 holds no filesystem signature at all, as a never-formatted partition. The partition table's own
@@ -92,7 +100,8 @@ make the apply format partition 3 and reboot, and only then does the page tell t
 `unchecked:` means that `e2fsck` itself failed or didn't run, with exit status 8 or more, or that
 it still asked for a reboot after its second check: that says nothing about the filesystem, which
 may be healthy. `unbound:` means that a step failed after a good mount, such as a folder or a
-bind, and any other flag comes from the search for the partition. Those partitions are never
+bind, `twins:` means that two cards have the root's disk ID, `unproven:` that none has it, and any other
+flag comes from the search for the partition. Those partitions are never
 formatted, so their files and the SSH host key stay, and the page says that a reset doesn't format
 the storage. The apply formats only the partition that the initramfs found, named in
 `/run/aes67-data-device`, and never while it is mounted. A format that fails may leave the

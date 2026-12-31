@@ -1,8 +1,8 @@
 """ansible/apply.yml on a board whose data partition didn't mount at boot: it formats the
 partition that the initramfs found, and boots again, only when a reset file asks for it, only when
 the flag says the filesystem is unusable or unmountable, and never while the partition is
-mounted. A format that fails leaves the flag and the reset file, and the rest of the apply still
-gives the board its access point."""
+mounted or a second card has the same ID. A format that fails leaves the flag and the reset file,
+and the rest of the apply still gives the board its access point."""
 
 import os
 import subprocess
@@ -115,6 +115,40 @@ def test_a_format_that_cant_run_changes_nothing_and_the_access_point_still_comes
         assert f.read() == BROKEN
     assert os.path.exists(board.data_flag)
     # The reset waits for a boot whose format works, and nothing reboots in a loop.
+    assert os.path.exists(reset)
+    assert reboots() == []
+    assert os.path.exists(KEYFILE)
+
+
+def second_card(board):
+    board.attach_card("sda")
+
+
+def no_check(board):
+    os.unlink("/opt/aes67-gateway/current/scripts/aes67-twin-cards.sh")
+
+
+# The reset file may be on the other card. An older flag that allows a format doesn't count.
+@pytest.mark.parametrize("unusable", [False, True])
+@pytest.mark.parametrize("fault", [second_card, no_check])
+def test_a_reset_file_does_nothing_unless_one_card_alone_has_the_roots_id(
+    apply, board, fault, unusable
+):
+    if unusable:
+        broken_partition(board)
+    else:
+        healthy_partition(board)
+    with open(board.data_device, "rb") as f:
+        before = f.read()
+    board.page()
+    reset = os.path.join(board.boot, "reset")
+    write(reset, "")
+    fault(board)
+    status, output, _ = apply()
+    assert status == 0, output
+    with open(board.data_device, "rb") as f:
+        assert f.read() == before
+    assert sorted(os.listdir(board.setup_state)) == ["password", "settings.json"]
     assert os.path.exists(reset)
     assert reboots() == []
     assert os.path.exists(KEYFILE)

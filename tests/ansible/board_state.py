@@ -6,6 +6,7 @@ import json
 import os
 
 from fake_board import write
+from helpers import list_partitions
 
 PI4 = "Raspberry Pi 4 Model B Rev 1.5"
 PI3 = "Raspberry Pi 3 Model B Rev 1.2"
@@ -31,6 +32,11 @@ class Board:
         write(self.data_device_file, self.data_device + "\n")
         write(self.mounts, "/dev/mmcblk0p2 / ext4 ro 0 0\n")
         write(os.path.join(self.boot, "cmdline.txt"), CMDLINE)
+        # The kernel's own command line and its list of partitions, with one card.
+        self.cmdline = os.path.join(base, "cmdline")
+        self.block = os.path.join(base, "block")
+        write(self.cmdline, CMDLINE)
+        self.attach_card("mmcblk0p")
         write(os.path.join(self.boot, "user-data"), "#cloud-config\n")
         write(os.path.join(base, "etc", "initramfs-tools", "initramfs.conf"), "MODULES=dep\n")
         write(os.path.join(self.apply_run, "hash"), "hash-one\n")
@@ -44,6 +50,10 @@ class Board:
         # The container's own /etc/hostname and /etc/hosts are mounts that can't be replaced.
         self.etc = os.path.join(base, "etc")
         write(os.path.join(self.etc, "hosts"), "127.0.0.1\tlocalhost\n127.0.1.1\trpi4-airplay\n")
+
+    def attach_card(self, disk):
+        """A card from the same image: the kernel lists its partitions with the root's ID."""
+        list_partitions(self.block, {f"{disk}{n}": f"1234abcd-0{n}" for n in (1, 2, 3)})
 
     def model(self, name):
         with open(os.path.join(self.tree, "model"), "w") as f:
@@ -70,6 +80,8 @@ class Board:
             "aes67_data_device_file": self.data_device_file,
             "aes67_mounts": self.mounts,
             "aes67_data_flag": self.data_flag,
+            "aes67_cmdline": self.cmdline,
+            "aes67_block": self.block,
             "aes67_overlay_packages": [],
             **extra,
         }

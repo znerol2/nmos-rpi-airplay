@@ -16,6 +16,7 @@ import urllib.parse
 import page
 import routes
 import sessions
+import storage
 import store
 
 MAX_BODY = 16 * 1024
@@ -56,7 +57,7 @@ class SetupServer(http.server.ThreadingHTTPServer):
         self.uptime_path = uptime_path
         self.status_path = status_path
         page.read_model_line(model_path, manifest_path)
-        page.read_storage_flag(storage_flag, reset_file)
+        storage.flag_path, storage.reset_path = storage_flag, reset_file
         self.sessions = sessions.Sessions()
         self.change_lock = threading.Lock()
 

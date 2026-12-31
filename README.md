@@ -171,6 +171,9 @@ you turn one on. The system stays read-only: every change to it is gone at the n
 small data partition keeps only the settings, the page password, the NMOS saved state, the SSH host
 key and the clock stamp.
 
+Attach one card from the image at a time. Two of them have the same ID, so with a second one in a USB
+reader, the gateway doesn't reset, may not load its settings, and asks you to remove one.
+
 To start setup over, use the reset on the settings page, behind its password. Or create an empty
 file named `reset` on the `bootfs` volume, which appears on your computer when you insert the SD
 card, and start the gateway. [Appliance image](docs/appliance-image.md) explains the

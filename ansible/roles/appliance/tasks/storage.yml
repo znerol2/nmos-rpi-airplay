@@ -9,6 +9,18 @@
 # boot flags it again: the flag and the page's note stay, and the rest of the apply goes on, so the
 # board keeps its access point and its page.
 
+# A card in a USB reader may appear after the initramfs looked, and the reset file may be on it. The
+# check replaces an older flag, and a check that can't run holds a reset back too.
+- name: Check that no second card has the root's ID
+  ansible.builtin.command:
+    argv: [sh, "{{ aes67_home }}/current/scripts/aes67-twin-cards.sh", "{{ aes67_data_flag }}"]
+  environment:
+    AES67_CMDLINE: "{{ aes67_cmdline }}"
+    AES67_BLOCK: "{{ aes67_block }}"
+  register: twin_cards
+  changed_when: false
+  failed_when: false
+
 - name: Look for the flag of a failed data partition and for the reset file
   ansible.builtin.stat:
     path: "{{ item }}"
@@ -20,7 +32,7 @@
 # So the reset waits for a boot without the flag. A format reboots before any reset runs.
 - name: Hold a reset back while the data partition failed
   ansible.builtin.set_fact:
-    reset_waits: "{{ storage_files.results[0].stat.exists }}"
+    reset_waits: "{{ twin_cards.rc != 0 or storage_files.results[0].stat.exists }}"
 
 - name: Read why the data partition failed
   ansible.builtin.slurp:
@@ -30,6 +42,7 @@
 
 - name: Format the data partition and boot again
   when:
+    - twin_cards.rc == 0
     - storage_files.results | map(attribute='stat.exists') is all
     - data_flag.content | default('') | b64decode is match('(unusable|unmountable):')
   block:

@@ -13,7 +13,8 @@ case $1 in
 esac
 . /scripts/functions
 # The apply formats only the partition that this boot found, and only with a reset file.
-device=$(sh /scripts/aes67-data-device.sh "${rootmnt}/media/root-ro" {{ aes67_data_flag }}) &&
+sh /scripts/aes67-twin-cards.sh {{ aes67_data_flag }} &&
+  device=$(sh /scripts/aes67-data-device.sh "${rootmnt}/media/root-ro" {{ aes67_data_flag }}) &&
   echo "$device" >{{ aes67_data_device_file }} &&
   sh /scripts/aes67-data.sh "${rootmnt}" "$device" {{ aes67_data_flag }} ||
   log_warning_msg "aes67-data: the settings live in RAM for this boot"

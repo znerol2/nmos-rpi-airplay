@@ -15,6 +15,6 @@ esac
 for tool in e2fsck blkid wipefs; do
   copy_exec "$(command -v "$tool")"
 done
-for script in aes67-data.sh aes67-data-device.sh; do
+for script in aes67-twin-cards.sh aes67-data.sh aes67-data-device.sh; do
   copy_file script "/opt/aes67-gateway/current/scripts/$script" "/scripts/$script"
 done

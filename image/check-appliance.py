@@ -25,12 +25,14 @@ SETTINGS = {
     "etc/systemd/journald.conf.d/50-aes67.conf": ("Storage=volatile", "RuntimeMaxUse=16M"),
     "etc/modprobe.d/aes67-sink.conf": (f"install snd_bcm2835 /bin/sh {SINK_HOOK} $CMDLINE_OPTS",),
 }
+# A cpio archive ends each file's name with a NUL. A script that only names another doesn't count.
 INITRAMFS_PARTS = {
     "overlayroot script": b"scripts/init-bottom/overlayroot",
     "overlay module": b"/overlay.ko",
-    "data partition script": b"scripts/init-bottom/aes67-data",
-    "data partition helper": b"scripts/aes67-data.sh",
-    "data partition finder": b"scripts/aes67-data-device.sh",
+    "data partition script": b"scripts/init-bottom/aes67-data\0",
+    "data partition helper": b"scripts/aes67-data.sh\0",
+    "twin card check": b"scripts/aes67-twin-cards.sh\0",
+    "data partition finder": b"scripts/aes67-data-device.sh\0",
 }
 # The commands that the data partition's scripts run, as busybox links or copied tools. Each is
 # a file in bin/ or sbin/, also under usr/, and a cpio archive ends each name with a NUL.

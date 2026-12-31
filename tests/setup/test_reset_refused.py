@@ -19,3 +19,14 @@ def test_a_reset_while_storage_failed_is_refused_and_changes_nothing(start_gatew
     assert gateway.files() == ["password", "settings.json"]
     assert gateway.calls() == ["--no-block start aes67-apply.service"]
     assert gateway.get("/settings", cookie=cookie).status == 200
+
+
+def test_a_reset_asks_the_owner_to_remove_a_second_card_that_appeared_late(gateway, tmp_path):
+    gateway.set_up()
+    (tmp_path / "aes67-data-failed").write_text("twins: 2 cards\n")
+    response = gateway.post("/reset", {}, cookie=gateway.log_in())
+    assert response.status == 409
+    main = response.text.split("<main>")[1]
+    assert '<p class="note">Two cards with the same ID are attached, so the page can' in main
+    assert "named reset" not in main
+    assert gateway.files() == ["password", "settings.json"]

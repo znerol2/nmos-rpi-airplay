@@ -115,15 +115,17 @@ def test_the_initramfs_mounts_the_data_partition_after_overlayroot(board):
     assert 'PREREQ="overlayroot"\n' in boot
     finder = 'sh /scripts/aes67-data-device.sh "${rootmnt}/media/root-ro"'
     lines = (
+        f"sh /scripts/aes67-twin-cards.sh {board.data_flag} &&",
         f"device=$({finder} {board.data_flag}) &&",
         f'echo "$device" >{board.data_device_file} &&',
         f'sh /scripts/aes67-data.sh "${{rootmnt}}" "$device" {board.data_flag} ||',
     )
-    assert all(line in boot for line in lines), boot
+    places = [boot.find(line) for line in lines]
+    assert -1 not in places and places == sorted(places), boot
     assert 'mount -o remount,size=64M "${rootmnt}/media/root-rw" ||' in boot
     hook = read(os.path.join(tools, "hooks", "aes67-data"))
     assert 'copy_file script "/opt/aes67-gateway/current/scripts/$script"' in hook
-    assert "aes67-data.sh aes67-data-device.sh" in hook
+    assert "aes67-twin-cards.sh aes67-data.sh aes67-data-device.sh" in hook
     assert "for tool in e2fsck blkid wipefs; do" in hook
     sink = read(os.path.join(tools, "hooks", "aes67-sink"))
     assert "-name 'snd-bcm2835.ko*'" in sink
