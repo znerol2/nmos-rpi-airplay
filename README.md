@@ -159,6 +159,8 @@ To use the image from a release, skip step 1: download it from the
    for AirPlay, and for the AES67 sender once you connect it. The sender appears in your NMOS
    controller.
 
+   ![The settings page on a phone, showing Ready with a green dot for the PTP clock, AirPlay and the AES67 sender, and the playback routes](docs/settings-page-ready.png)
+
 The Wi-Fi network stays open unless you set a Wi-Fi password, and it has no route to your LAN unless
 you turn one on. The system stays read-only: every change to it is gone at the next boot, and a
 small data partition keeps only the settings, the page password, the NMOS saved state, the SSH host
