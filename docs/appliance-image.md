@@ -2,7 +2,8 @@
 
 [Settings page spec](settings-page.md) · [Analog output driver](analog-driver.md)
 
-The appliance image is an SD card image for the Raspberry Pi 3 Model B and the Pi 4 Model B. You
+The appliance image is an SD card image for the Raspberry Pi 3 Model B and the Pi 4 Model B; other
+models, such as the Pi 3 Model B+, aren't supported. You
 write it with Raspberry Pi Imager or balenaEtcher, and you set the gateway up from a phone, with no
 terminal and no login. This page describes what the image holds and how its parts work together.
 
@@ -47,8 +48,9 @@ The initramfs then finds partition 3 on the disk that the root came from, and us
 it holds one ext4 filesystem labelled `aes67-data`, or when `wipefs` and `blkid -p` agree that it
 holds no filesystem signature at all, as a never-formatted partition. The partition table's own
 tags, such as its PARTUUID, don't count. Two signatures, or a probe that fails, leave the
-partition alone. It checks it with `e2fsck -p`, mounts it at `/var/lib/aes67-data`,
-with `nodev,nosuid,noexec`, and binds its folders over the paths that their services already use:
+partition alone. The initramfs checks the partition with `e2fsck -p`. It then mounts it at
+`/var/lib/aes67-data`, with `nodev,nosuid,noexec`. Last, it binds the partition's folders over
+the paths that their services already use:
 
 | Folder | Owner and mode | Holds | Reached through |
 | --- | --- | --- | --- |
@@ -63,7 +65,7 @@ any bind. It refuses an entry that is a link or isn't a folder. systemd keeps th
 through each unit's `StateDirectory=`, so no service runs as root to reach its folder.
 
 Everything else lives in RAM and is gone at reboot: the journal (`Storage=volatile`, at most
-16 MiB), the gateway's logs and the xrun storm snapshots in `/var/log/aes67-gateway`, and the
+16 MiB), the gateway's logs and the xrun storm snapshots (an xrun is an audio buffer that ran empty or full) in `/var/log/aes67-gateway`, and the
 apply's stamp. The gateway keeps its newest five storm snapshots, and caps each log in them at
 256 KiB. The base image's swap file is masked, so no swap lands in RAM, and its two units that
 make SSH host keys are masked, because every boot would count as the first one.
@@ -215,7 +217,7 @@ driver only for the [Ansible install](../README.md#install-with-ansible).
 
 ## Reset
 
-To reset the gateway, create a file named `reset` on the boot partition from a computer, then start
+To reset the gateway, create a file named `reset` on the boot partition (the `bootfs` volume) from a computer, then start
 the gateway. The apply removes the page's settings and password, stops the gateway, removes the
 NMOS saved state, and only then deletes the file, so a reset that stops halfway runs again at the
 next boot. The gateway starts again as unset: an open network and the setup form, with its

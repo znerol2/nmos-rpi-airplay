@@ -1,6 +1,8 @@
 # Offline tests
 
-These tests run on a Mac or any machine with Docker. They need no Raspberry Pi, no PipeWire and no PTP clock. Every suite runs inside a Debian 13 arm64 container. On an x86 computer, Docker runs that container by emulation, which is slower.
+These tests run on a Mac or any machine with Docker. They need no Raspberry Pi, no PipeWire and no
+PTP clock. Every suite runs inside a Debian 13 arm64 container. On an x86 computer, Docker runs that
+container by emulation, which is slower.
 
 ## Run
 
@@ -14,11 +16,26 @@ NMOS_INSTALL="$PWD/tests/.build/nmos/aes67-nmos/install" tests/run-all.sh node
 Run one suite per call, as the [README](../README.md#run-the-offline-tests) says. Without a suite
 name, the script runs all 13 in one call, which takes about 45 minutes.
 
-The script builds the `aes67-tests` image on every run (Docker reuses its cache, so an unchanged image takes a moment), mounts the repository read-only and writes build output to `tests/.build/`. It exits nonzero if any suite fails. `NMOS_INSTALL` is the folder that `nmos/build/build-nmoscpp-container.sh` installs nmos-cpp into. The `node` suite needs it. The commands in the [README](../README.md#run-the-offline-tests) build it into `tests/.build/nmos` in about 8 minutes, and `NMOS_INSTALL` is then `$PWD/tests/.build/nmos/aes67-nmos/install`. The `units` and `image` suites start a second, privileged container with systemd as its first process, so Docker must allow privileged containers.
+The script builds the `aes67-tests` image on every run (Docker reuses its cache, so an unchanged
+image takes a moment), mounts the repository read-only and writes build output to `tests/.build/`.
+It exits nonzero if any suite fails. `NMOS_INSTALL` is the folder that
+`nmos/build/build-nmoscpp-container.sh` installs nmos-cpp into. The `node` suite needs it. The
+commands in the [README](../README.md#run-the-offline-tests) build it into `tests/.build/nmos` in
+about 8 minutes, and `NMOS_INSTALL` is then `$PWD/tests/.build/nmos/aes67-nmos/install`. The `units`
+and `image` suites start a second, privileged container with systemd as its first process, so Docker
+must allow privileged containers.
 
-Suites: `format`, `tools`, `receiver`, `sender`, `adapter`, `node`, `build`, `runner`, `ansible`, `setup`, `status`, `units`, `image`. Without `NMOS_INSTALL`, the summary shows the `node` suite as skipped.
+Suites: `format`, `tools`, `receiver`, `sender`, `adapter`, `node`, `build`, `runner`, `ansible`,
+`setup`, `status`, `units`, `image`. Without `NMOS_INSTALL`, the summary shows the `node` suite as
+skipped.
 
-Timings on an Apple silicon Mac with Docker Desktop, image already built. Terms in the list: a CSRC is a contributing-source entry in an RTP header, and an SSRC is the number that names one RTP stream. A *slip* is a receiver step that drops or repeats audio to stay in time. *Holdover* is the time the sender keeps its clock after PTP is lost. `pmc` is the PTP management client that asks `ptp4l` for its state. A *macvlan* is a virtual network interface with its own MAC address on top of a real one. An *xrun* is an audio buffer that ran empty or full. *Settle* means the clock has been valid for long enough to trust. `rtpgen` and `rtpcap` are the test tools in [Tools](#tools).
+Timings on an Apple silicon Mac with Docker Desktop, image already built. Terms in the list: a CSRC
+is a contributing-source entry in an RTP header, and an SSRC is the number that names one RTP
+stream. A *slip* is a receiver step that drops or repeats audio to stay in time. *Holdover* is the
+time the sender keeps its clock after PTP is lost. `pmc` is the PTP management client that asks
+`ptp4l` for its state. A *macvlan* is a virtual network interface with its own MAC address on top of
+a real one. An *xrun* is an audio buffer that ran empty or full. *Settle* means the clock has been
+valid for long enough to trust. `rtpgen` and `rtpcap` are the test tools in [Tools](#tools).
 
 - **`format`**, 10 s. The C, C++, Python and shell files match the formatter settings.
   `tests/format.sh` formats them.
@@ -190,7 +207,8 @@ Timings on an Apple silicon Mac with Docker Desktop, image already built. Terms 
   keeps one made once on the data partition. The stamp hashes the page's file only through the copy
   helper, so a pipe never blocks it and a link or a large file is never read.
 
-The full run takes about 45 minutes with the node already built, the sum of the times above (the `node` suite takes 30 seconds more when the node isn't built yet).
+The full run takes about 45 minutes with the node already built, the sum of the times above (the
+`node` suite takes 30 seconds more when the node isn't built yet).
 
 ## Layout
 
@@ -202,9 +220,16 @@ The full run takes about 45 minutes with the node already built, the sum of the 
 
 ## Tools
 
-`rtpgen.py` sends L24 stereo at 48 kHz, 125 µs (6 frames) or 1 ms (48 frames). The options set the start sequence number and timestamp (use values near the wrap point to wrap them), an SSRC change in the middle of the stream, a one-byte header extension, CSRC entries, padding, one reordering, the payload type, the packet rate (`--rate 0` sends a burst) and the source address. On Linux the loopback interface accepts any `127.0.0.0/8` address as a source, so two `rtpgen` runs with different `--src` values act as two sources to one group and port. Multicast to `239.x.x.x` goes out on `127.0.0.1` by default.
+`rtpgen.py` sends L24 stereo at 48 kHz, 125 µs (6 frames) or 1 ms (48 frames). The options set the
+start sequence number and timestamp (use values near the wrap point to wrap them), an SSRC change in
+the middle of the stream, a one-byte header extension, CSRC entries, padding, one reordering, the
+payload type, the packet rate (`--rate 0` sends a burst) and the source address. On Linux the
+loopback interface accepts any `127.0.0.0/8` address as a source, so two `rtpgen` runs with
+different `--src` values act as two sources to one group and port. Multicast to `239.x.x.x` goes out
+on `127.0.0.1` by default.
 
-`rtpcap.py` records one JSON line per packet: arrival time (`t`), source address and port, sequence number, timestamp, SSRC, payload type and length.
+`rtpcap.py` records one JSON line per packet: arrival time (`t`), source address and port, sequence
+number, timestamp, SSRC, payload type and length.
 
 ## Add a test
 
