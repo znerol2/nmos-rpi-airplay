@@ -16,6 +16,11 @@ terminal and no login. This page describes what the image holds and how its part
    page opens by itself. If it doesn't, open `http://10.42.0.1/` or `http://rpi.internal/`.
 4. Fill in the required fields and save: the Wi-Fi country, the Ethernet address (DHCP or a fixed
    address with its router) and a password for the page.
+
+   If you set a Wi-Fi password, the network changes from open to protected, and your phone may not
+   rejoin it by itself. In the phone's Wi-Fi settings, choose "Forget this network", then join the
+   network again with the new password. Do the same after a reset, which makes the network open
+   again.
 5. While joined to that network, play to the gateway with AirPlay. Connect its AES67 sender in your
    NMOS controller.
 

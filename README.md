@@ -147,6 +147,11 @@ To use the image from a release, skip step 1: download it from the
    The page password protects the settings page. The optional Wi-Fi password is a different
    secret: it protects the network. Leave it empty and the network stays open.
 
+   If you set a Wi-Fi password, the network changes from open to protected, and your phone may
+   not rejoin it by itself. In the phone's Wi-Fi settings, choose "Forget this network", then join
+   the network again with the new password. Do the same after a reset, which makes the network
+   open again.
+
    Setup is open for the first 30 minutes after each boot. If that time passes, power the gateway
    off and on to open it again.
 6. Play to the gateway with AirPlay from a device on that Wi-Fi network, and connect its sender in
