@@ -13,7 +13,7 @@
   settings page.
 - [Analog output driver](analog-driver.md): why the Pi 4 needs a patched `snd-bcm2835`, and what
   the patch does.
-- [Roadmap](roadmap.md): the work planned next, and the known gaps.
+- [Roadmap](roadmap.md): the known gaps and the open board tests, with the reason for each.
 
 The design guidelines of the settings page are in [`setup/DESIGN.md`](../setup/DESIGN.md), and the
 offline tests in [`tests/README.md`](../tests/README.md). [`history/`](history/README.md) holds the

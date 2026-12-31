@@ -50,7 +50,7 @@ because they are rare, small or outside what the gateway claims. Each gap says w
 | Gap | Why it waits |
 | --- | --- |
 | No start without PTP in fallback mode. | ptp4l's first step would make a running sender burst or pause. It needs step detection in the sender. |
-| No rate check on the stream while ptp4l pulls the clock in. | The 1 ms pull limit is the simple safe rule. |
+| No rate check on the stream while ptp4l pulls the clock in. | The 1 ms pull limit is the safe rule. |
 | No IPMX sender: RTCP Sender Reports with the Info Block, the `IPMX` token, `measuredsamplerate` and even destination ports. | Worth building only together with IS-11. |
 | A clock change in the 2 s while a sender starts starts it with the older UTC offset and generation. The clock worker corrects it right after. | `/status` shows the sender's own values next to the clock's. |
 | The settle limit of 150 µs is set in two places, the adapter and the runner. | Both are 150 µs. |

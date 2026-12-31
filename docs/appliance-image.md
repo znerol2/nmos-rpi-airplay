@@ -9,10 +9,10 @@ terminal and no login. This page describes what the image holds and how its part
 ## What you do
 
 1. Write the image to an SD card with Raspberry Pi Imager or balenaEtcher. Answer "No" when Imager
-   offers OS customisation.
+   offers OS customization.
 2. Connect Ethernet and the speakers, then power.
 3. On a phone, join the Wi-Fi network `rpi3-airplay-<id>` or `rpi4-airplay-<id>`. The settings
-   page opens by itself. If it doesn't, open `http://10.42.0.1/`.
+   page opens by itself. If it doesn't, open `http://10.42.0.1/` or `http://rpi.internal/`.
 4. Fill in the required fields and save: the Wi-Fi country, the Ethernet address (DHCP or a fixed
    address with its router) and a password for the page.
 5. While joined to that network, play to the gateway with AirPlay. Connect its AES67 sender in your

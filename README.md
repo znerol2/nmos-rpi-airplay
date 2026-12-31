@@ -3,9 +3,11 @@
 ![A Raspberry Pi in a case labelled NMOS RPi AirPlay, with power, audio and Ethernet cables](docs/gateway.png)
 
 An AirPlay to AES67 gateway for the Raspberry Pi 3 and Pi 4. Play audio from an iPhone, iPad or
-Mac, and the gateway sends it into your media network as an AES67 stream that an NMOS controller
-can route. It is for media engineers and integrators who run AES67 and NMOS and want a simple
-AirPlay input, and for developers who want to study the code of a small, tested IP media device.
+Mac, and the gateway sends it into your media network as an AES67 stream, which an NMOS controller
+can route. AES67 is the standard for audio over IP networks. NMOS is the family of open
+specifications for finding and connecting media devices. The gateway is for media engineers and
+integrators who run AES67 and NMOS and want a plain AirPlay input, and for developers who want to
+study the code of a small, tested IP media device.
 
 To try it, download the SD card image, `nmos-rpi-airplay-<version>-<commit>-arm64.img.xz`, from
 the [latest release](https://github.com/znerol2/nmos-rpi-airplay/releases/latest), write it to a
@@ -15,34 +17,37 @@ describes.
 The repository is also a demo of clean code written with AI assistance. [CONTRIBUTING.md](CONTRIBUTING.md)
 sets out the rules it follows.
 
+Names: `aes67-gateway` is the prefix of the install and the services, such as `/opt/aes67-gateway`
+and `aes67-gateway.service`. `aes67-nmos` is the node build, its folders and build image. The
+repository is `nmos-rpi-airplay`, and the release files carry that name. Every other `aes67-*` name
+is a service or a script of the gateway.
+
 ## How it works
 
 ![The audio path: AirPlay from an iPhone, iPad or Mac reaches shairport-sync, then the PipeWire graph, which feeds the analog output and the AES67 sender; the AES67 receiver feeds the graph from the media network. ptp4l clocks the sender and the receiver, and the NMOS node sends changes over HTTP to the adapter](docs/how-it-works.png)
 
-- **AirPlay in.** shairport-sync and nqptp, a helper that reads the PTP clock that AirPlay 2 uses,
-  receive AirPlay 2. The gateway appears in the AirPlay picker as `rpi3-airplay-<id>` or
-  `rpi4-airplay-<id>`, for example `rpi4-airplay-1a2b3c`, where `<id>` is the last six hex digits
-  of the Pi's CPU serial. The AirPlay volume slider is the only volume control.
-- **AES67 out.** A C sender takes the AirPlay audio from PipeWire and sends it as an AES67
-  multicast stream: stereo L24 at 48 kHz, with a packet time of 1 ms (the default) or 125 µs.
+- **AirPlay in.** shairport-sync, an open-source AirPlay receiver, and nqptp, a helper that reads
+  the PTP clock that AirPlay 2 uses, receive AirPlay 2. The gateway appears in the AirPlay picker as
+  `rpi3-airplay-<id>` or `rpi4-airplay-<id>`, for example `rpi4-airplay-1a2b3c`, where `<id>` is the
+  last six hex digits of the Pi's CPU serial. The AirPlay volume slider is the only volume control.
+- **AES67 out.** A C sender takes the AirPlay audio from PipeWire, the Linux audio server, and sends
+  it as an AES67 multicast stream: stereo L24 at 48 kHz, with a packet time of 1 ms (the default) or
+  125 µs.
 - **AES67 in.** A C receiver, `rtp_rx`, plays one AES67 stream into the audio graph.
 - **Analog output.** The Pi's 3.5 mm output plays the AirPlay input, the network input or nothing.
   The Pi 4 uses a patched analog driver; see [Analog output driver](docs/analog-driver.md).
-- **PTP.** `ptp4l` follows the PTP grandmaster (the network's master clock) in the gateway's own
-  network namespace, and steers the system clock. If PTP is lost, the sender stops after 30 s of
-  holdover, the time it keeps its clock without PTP, or keeps sending on its own clock in fallback
-  mode; see [Clock modes](docs/clock-modes.md).
-- **NMOS.** A node built on nmos-cpp registers with your NMOS registry, if you run one (IS-04).
-  A controller connects the sender and the receiver (IS-05) and switches the analog output with
-  IS-08, the NMOS API for audio channel mapping. The node never touches audio: it sends every
-  change to a Python adapter on localhost, which runs the sender, the receiver and the route. See
-  the [adapter contract](docs/adapter-contract.md).
+- **PTP.** PTP (IEEE 1588) is the network clock protocol. `ptp4l`, the Linux PTP daemon, follows the
+  PTP grandmaster (the network's master clock) in the gateway's own network namespace, and steers
+  the system clock. If PTP is lost, the sender stops after 30 s of holdover, the time it keeps its
+  clock without PTP, or keeps sending on its own clock in fallback mode; see
+  [Clock modes](docs/clock-modes.md).
+- **NMOS.** A node built on nmos-cpp registers with your NMOS registry, if you run one (IS-04, the
+  discovery API). A controller connects the sender and the receiver (IS-05, the connection API) and
+  switches the analog output with IS-08, the NMOS API for audio channel mapping. The node never
+  touches audio: it sends every change to a Python adapter on localhost, which runs the sender, the
+  receiver and the route. See the [adapter contract](docs/adapter-contract.md).
 - **Settings page.** On the appliance image, the gateway runs a Wi-Fi access point with a settings
   page for setup and status from a phone.
-
-Names: `aes67-gateway` is the prefix of the install and the services, such as `/opt/aes67-gateway` and
-`aes67-gateway.service`. `aes67-nmos` is the node build, its folders and build image. The
-repository is `nmos-rpi-airplay`, and the release files carry that name.
 
 | Folder | What it holds |
 | --- | --- |
@@ -63,8 +68,11 @@ repository is `nmos-rpi-airplay`, and the release files carry that name.
 ## What you need
 
 - A Raspberry Pi 3 Model B or a Pi 4 Model B, with a wired network connection, and speakers or
-  headphones on the 3.5 mm output if you want the analog output.
-- A network with a PTP grandmaster and multicast, and an NMOS controller to connect the streams. An
+  headphones on the 3.5 mm output if you want the analog output. Other models, including the
+  Pi 3 Model B+, aren't supported, and the gateway doesn't start on them.
+- A network with multicast and an NMOS controller to connect the streams. The sender needs a PTP
+  grandmaster on domain 127: in the default `strict` clock mode it sends nothing without one, and
+  in `fallback` mode it keeps sending on its own clock; see [Clock modes](docs/clock-modes.md). An
   NMOS registry is optional: without one, the node works peer to peer.
 - To build a release or the image: a clone of this repository and Docker. The scripts run every
   step in arm64 containers, so on an x86 computer Docker emulates them, which is slower.
@@ -127,33 +135,38 @@ To use the image from a release, skip step 1: download it from the
    and a `SHA256SUMS` file.
 
 2. Write the image to an SD card with Raspberry Pi Imager or balenaEtcher. Answer "No" when Imager
-   offers OS customisation.
+   offers OS customization.
 3. Connect Ethernet and the speakers, then power.
 4. On a phone, join the Wi-Fi network named after the gateway, such as `rpi4-airplay-1a2b3c`. The
    name ends in the last six hex digits of the Pi's CPU serial, which you can't read before the
    first boot, so look in the phone's list of Wi-Fi networks for a name that starts with
    `rpi3-airplay-` or `rpi4-airplay-`. Before setup, the settings page opens by itself, or at
-   `http://10.42.0.1/`.
+   `http://10.42.0.1/` or `http://rpi.internal/`.
 5. Fill in the Wi-Fi country, the Ethernet address (DHCP or fixed) and a page password, and save.
    The page password protects the settings page. The optional Wi-Fi password is a different
-   secret: it protects the network. Leave it empty and the network stays open. Setup is open for
-   the first 30 minutes after each boot. If that time passes, power the gateway off and on to
-   open it again.
+   secret: it protects the network. Leave it empty and the network stays open.
+
+   Setup is open for the first 30 minutes after each boot. If that time passes, power the gateway
+   off and on to open it again.
 6. Play to the gateway with AirPlay from a device on that Wi-Fi network, and connect its sender in
-   your NMOS controller.
+   your NMOS controller, such as [NMOS Crosspoint](https://github.com/3dmedium/nmos_crosspoint).
+   The phone stays on the gateway's Wi-Fi network. The gateway sends the audio out of its Ethernet
+   port as AES67, so the phone needs no route to your LAN.
+7. Check that it works. The AirPlay picker lists the gateway by its name, such as
+   `rpi4-airplay-1a2b3c`. The settings page shows a green dot and "Ready", followed by the state of
+   the AES67 sender, and the sender appears in your NMOS controller.
 
 The Wi-Fi network stays open unless you set a Wi-Fi password, and it has no route to your LAN unless
 you turn one on. The system stays read-only: every change to it is gone at the next boot, and a
 small data partition keeps only the settings, the page password, the NMOS saved state, the SSH host
 key and the clock stamp.
 
-To start setup over, use the reset on the settings page, behind its password, or create an empty
-file named `reset` on the SD card's boot partition from a computer and start the gateway. The reset
-keeps the SSH host key. If the data partition is broken, because its check finds errors it can't
-repair or it doesn't mount, the reset file formats it, and that can't keep the key, so SSH clients
-see a new host key once. While the page shows that storage failed, it refuses its own reset, so use
-the reset file. [Appliance image](docs/appliance-image.md) explains the storage, the access point,
-the accounts, the firewall and the reset.
+To start setup over, use the reset on the settings page, behind its password. Or create an empty
+file named `reset` on the `bootfs` volume, which appears on your computer when you insert the SD
+card, and start the gateway. After a reset, the old Wi-Fi network can show for about a minute
+before the open network replaces it. [Appliance image](docs/appliance-image.md) explains the
+storage, the access point, the accounts, the firewall and the reset, including what to do when
+the data partition is broken.
 
 ## Install with Ansible
 
@@ -185,7 +198,7 @@ the accounts, the firewall and the reset.
    systemctl is-active aes67-ptp aes67-gateway aes67-airplay
    ```
 
-   The gateway reports ready after the clock settles, which can take up to 120 seconds. Then the
+   The gateway reports ready after the clock locks, which can take up to 120 seconds. Then the
    node appears in your NMOS registry, and the Pi appears in the AirPlay picker.
 
 To update, run both playbooks again with the new tarball. To switch the gateway off, remove
