@@ -20,7 +20,7 @@ SECONDS = 2
 @pytest.fixture(scope="module")
 def rtp_rx(tmp_path_factory):
     out = tmp_path_factory.mktemp("rtp_rx") / "rtp_rx"
-    sources = sorted(glob.glob(os.path.join(REPO, "nmos", "rtp_rx", "*.c")))
+    sources = sorted(glob.glob(os.path.join(REPO, "receiver", "*.c")))
     subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-o", str(out), *sources], check=True)
     return str(out)
 

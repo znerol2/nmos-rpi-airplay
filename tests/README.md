@@ -7,7 +7,7 @@ These tests run on a Mac or any machine with Docker. They need no Raspberry Pi, 
 From the repository root:
 
 ```sh
-tests/run-all.sh rtp_rx
+tests/run-all.sh receiver
 NMOS_INSTALL="$PWD/tests/.build/nmos/aes67-nmos/install" tests/run-all.sh node
 ```
 
@@ -16,7 +16,7 @@ name, the script runs all 13 in one call, which takes about 45 minutes.
 
 The script builds the `aes67-tests` image on every run (Docker reuses its cache, so an unchanged image takes a moment), mounts the repository read-only and writes build output to `tests/.build/`. It exits nonzero if any suite fails. `NMOS_INSTALL` is the folder that `nmos/build/build-nmoscpp-container.sh` installs nmos-cpp into. The `node` suite needs it. The commands in the [README](../README.md#run-the-offline-tests) build it into `tests/.build/nmos` in about 8 minutes, and `NMOS_INSTALL` is then `$PWD/tests/.build/nmos/aes67-nmos/install`. The `units` and `image` suites start a second, privileged container with systemd as its first process, so Docker must allow privileged containers.
 
-Suites: `format`, `tools`, `rtp_rx`, `sender`, `adapter`, `node`, `build`, `runner`, `ansible`, `setup`, `status`, `units`, `image`. Without `NMOS_INSTALL`, the summary shows the `node` suite as skipped.
+Suites: `format`, `tools`, `receiver`, `sender`, `adapter`, `node`, `build`, `runner`, `ansible`, `setup`, `status`, `units`, `image`. Without `NMOS_INSTALL`, the summary shows the `node` suite as skipped.
 
 Timings on an Apple silicon Mac with Docker Desktop, image already built. Terms in the list: a CSRC is a contributing-source entry in an RTP header, and an SSRC is the number that names one RTP stream. A *slip* is a receiver step that drops or repeats audio to stay in time. *Holdover* is the time the sender keeps its clock after PTP is lost. `pmc` is the PTP management client that asks `ptp4l` for its state. A *macvlan* is a virtual network interface with its own MAC address on top of a real one. An *xrun* is an audio buffer that ran empty or full. *Settle* means the clock has been valid for long enough to trust. `rtpgen` and `rtpcap` are the test tools in [Tools](#tools).
 
@@ -34,10 +34,10 @@ Timings on an Apple silicon Mac with Docker Desktop, image already built. Terms 
   any ssh for a wrong argument or setting. The AirPlay switch retry, the session query and the load
   clean-up run as real processes with a fake ssh. The identity check expects the name with the
   board's generation.
-- **`rtp_rx`**, 45 s. The receiver, built without PipeWire, counts 2 s of packets at 125 µs and 1 ms
+- **`receiver`**, 45 s. The receiver, built without PipeWire, counts 2 s of packets at 125 µs and 1 ms
   with no loss. It plays packets with CSRCs, a header extension or padding, and a restarted sender
   whose sequence number went down. `--source` and `--pt` drop and count other senders and payload
-  types. The reorder cases of `tests/rtp_rx/reorder_check.py` still hold. Built with PipeWire and
+  types. The reorder cases of `tests/receiver/reorder_check.py` still hold. Built with PipeWire and
   fake stream buffers, the callback reads only written frames after a resync, and a second slip in a
   row fades in.
 - **`sender`**, 8 s. The sender, fed silence on standard input, sends timestamp steps of 6 (125 µs)
@@ -195,7 +195,7 @@ The full run takes about 45 minutes with the node already built, the sum of the 
 ## Layout
 
 - `tools/` holds `rtpgen.py` (packet generator), `rtpcap.py` (capture) and their tests. It also holds the tests of the acceptance tools in the repository's top-level `tools/acceptance/`; this `tests/tools/` folder is not the top-level `tools/` folder. Both `rtpgen` and `rtpcap` also work as modules.
-- `format/`, `rtp_rx/`, `sender/`, `adapter/`, `node/`, `build/`, `runner/`, `ansible/`, `setup/`, `status/`, `units/` and `image/` hold one suite each. Together with `tools/`, that is the 13 suites.
+- `format/`, `receiver/`, `sender/`, `adapter/`, `node/`, `build/`, `runner/`, `ansible/`, `setup/`, `status/`, `units/` and `image/` hold one suite each. Together with `tools/`, that is the 13 suites.
 - `fixtures/` holds `status.json`, which the `status` suite compares against.
 - `helpers.py` and `conftest.py` hold shared paths, a free-port function and the import path for `tools/`.
 - `Dockerfile` and `run-all.sh` build the test image and run the suites in it.
@@ -209,7 +209,7 @@ The full run takes about 45 minutes with the node already built, the sum of the 
 ## Add a test
 
 - `tools`: add a function to `tests/tools/test_rtpgen_rtpcap.py`.
-- `rtp_rx`: build with the `rtp_rx` fixture in `tests/rtp_rx/test_smoke.py`, start it with `--seconds`, call `wait_for_join` so the group is joined, send with `rtpgen.send` and read the `SUMMARY` line. The tests use the group `239.1.2.3` on `127.0.0.1`.
+- `receiver`: build with the `rtp_rx` fixture in `tests/receiver/test_smoke.py`, start it with `--seconds`, call `wait_for_join` so the group is joined, send with `rtpgen.send` and read the `SUMMARY` line. The tests use the group `239.1.2.3` on `127.0.0.1`.
 - `sender`: use `run_sender` in `tests/sender/test_smoke.py`. It feeds audio on standard input and returns what `rtpcap` saw. For control-socket tests, use `running` and `ctl` in `tests/sender/control_client.py`.
 - `adapter`: use the `adapter` fixture in `tests/adapter/conftest.py`. It starts `nmos/adapter.py` on a temporary stage folder. Write the text a shim should print to `<stage>/script/<tool>.out` and read the commands the adapter ran from `adapter.calls()`. To shim another tool, call `write_shim` for it.
 - `build`: write the tools a script calls as shell scripts with `fake_tools` in `tests/build/buildfix.py`, and make source repositories with `commit_files`. The scripts that fetch from GitHub run against local folders when you set `GIT_CONFIG_COUNT` and the `url.<folder>/.insteadOf` setting, as `tests/build/airplay_support.py` does.

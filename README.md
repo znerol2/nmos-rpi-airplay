@@ -46,8 +46,9 @@ repository is `nmos-rpi-airplay`, and the release files carry that name.
 
 | Folder | What it holds |
 | --- | --- |
-| `nmos/` | The NMOS node (`nmos/src`, C++), the adapter and its clock rules (Python), the receiver `rtp_rx` (C) and the build scripts of the node |
+| `nmos/` | The NMOS node (`nmos/src`, C++), the adapter and its clock rules (Python) and the build scripts of the node |
 | `sender/` | The AES67 sender (C) |
+| `receiver/` | The AES67 receiver, `rtp_rx` (C) |
 | `setup/` | The settings page (Python standard library, no scripts in the browser) |
 | `status/` | The status writer that the settings page reads |
 | `scripts/` | The run-time scripts and systemd units of the board, named `aes67-*`, and the build scripts and patches |

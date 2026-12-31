@@ -203,7 +203,7 @@ def test_a_wrong_stream_filter_stops_the_receiver(rtp_rx, option):
 def test_reorder_cases_still_hold(rtp_rx):
     """The reorder cases the receiver was tuned with: swaps, a lost packet, a packet given up on,
     a sequence jump, sequence wrap, and one swap after 40000 in-order packets."""
-    script = os.path.join(REPO, "tests", "rtp_rx", "reorder_check.py")
+    script = os.path.join(REPO, "tests", "receiver", "reorder_check.py")
     result = subprocess.run(
         [sys.executable, "-I", script, rtp_rx], capture_output=True, text=True, timeout=120
     )

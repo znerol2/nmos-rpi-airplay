@@ -27,6 +27,18 @@ doesn't apply to the tables in Markdown files.
 - **Real-time code changes with care.** The sender, the receiver and the PipeWire hooks run on
   the boards at 125 µs packet times. Keep their loops free of new allocations, locks and logging.
 
+## Layout
+
+- **One folder per component,** named for its job: `sender/`, `receiver/`, `nmos/`, `setup/` and
+  `status/`. A component's source stays in its folder, whatever the language.
+- **Shared kinds of things have their own folders:** `scripts/`, `ansible/`, `image/`, `release/`,
+  `tools/`, `docs/` and `tests/`.
+- **Tests mirror the components:** `tests/<component>/`.
+- **Code that controls a component lives with its caller,** such as the adapter's Python in
+  `nmos/`.
+- **Every top-level folder is in the README's folder table** with one line on its job.
+  `tests/format/test_layout.py` checks it.
+
 ## Tests
 
 Each change comes with a test that fails without it. The offline suites need Docker, and run in

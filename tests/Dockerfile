@@ -1,6 +1,6 @@
 # Test container for the offline suites. Debian 13 (trixie) arm64, the same base and the same node
 # build packages as nmos/build/Dockerfile, plus pytest, the tools the suites call and the formatters
-# that tests/format.py runs. The rtp_rx suite builds the receiver's PipeWire callback against
+# that tests/format.py runs. The receiver suite builds the receiver's PipeWire callback against
 # libpipewire-0.3-dev, and the ansible suite runs the playbooks with ansible-core against the
 # container itself, which has the gateway's runtime packages. The image suite builds fake disks
 # with fdisk, dosfstools and e2fsprogs, and compresses them with xz-utils; sudo is there so that a

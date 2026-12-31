@@ -25,7 +25,7 @@ def checks(tmp_path_factory):
     ).stdout.split()
     wrap = "-Wl," + ",".join("--wrap=" + name for name in WRAPPED)
     source = os.path.join(HERE, "callback_harness.c")
-    folder = os.path.join(REPO, "nmos", "rtp_rx")
+    folder = os.path.join(REPO, "receiver")
     cmd = ["cc", "-O2", "-Wall", "-DHAVE_PIPEWIRE", "-I" + folder, "-o", binary, source]
     cmd += [os.path.join(folder, name) for name in ("ring.c", "options.c")]
     subprocess.run(cmd + pipewire + ["-lm", wrap], check=True)

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the receiver, nmos/rtp_rx/*.c, against the staged PipeWire of a release folder, with the
+# Builds the receiver, receiver/*.c, against the staged PipeWire of a release folder, with the
 # headers of the same package version (1.4.2-1+rpt5).
 #
 #   WORK=<work folder> sh scripts/build-rtp-rx.sh INPUTS RELEASE
@@ -18,5 +18,5 @@ done
 INC=$DEV/usr/include
 mkdir -p "$RELEASE/bin"
 cc -O2 -Wall -Wextra -DHAVE_PIPEWIRE -I"$INC/pipewire-0.3" -I"$INC/spa-0.2" \
-  -o "$RELEASE/bin/rtp_rx" "$HERE"/../nmos/rtp_rx/*.c \
+  -o "$RELEASE/bin/rtp_rx" "$HERE"/../receiver/*.c \
   "$RELEASE/root/usr/lib/aarch64-linux-gnu/libpipewire-0.3.so.0" -lm -lpthread

@@ -1,12 +1,12 @@
 #!/bin/sh
 # Runs the offline test suites in a Debian 13 arm64 container.
-#   tests/run-all.sh [suite]    suites: format tools rtp_rx sender adapter node build runner ansible
+#   tests/run-all.sh [suite]    suites: format tools receiver sender adapter node build runner ansible
 #                               setup status units image (default: all)
 # The node suite needs NMOS_INSTALL, the folder where nmos-cpp is installed, mounted read-only.
 # Without it, the summary shows the node suite as skipped.
 # The units and image suites run in a second, privileged container, where systemd is PID 1.
 # Run it from anywhere; the repository is mounted read-only and build output goes to tests/.build.
-SUITES="format tools rtp_rx sender adapter node build runner ansible setup status units image"
+SUITES="format tools receiver sender adapter node build runner ansible setup status units image"
 PRIVILEGED="units image"
 
 # Runs the suites inside a container, where the repository is mounted at /repo.
