@@ -45,6 +45,7 @@ def test_the_image_gets_the_radio_on_an_isolated_firewall_and_the_page_socket(im
     )
     for path in (
         "/etc/systemd/system/aes67-setup.socket",
+        "/etc/systemd/system/aes67-reboot.service",
         "/etc/polkit-1/rules.d/50-aes67-setup.rules",
     ):
         assert os.path.isfile(path)

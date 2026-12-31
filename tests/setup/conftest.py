@@ -28,7 +28,7 @@ if [ "$1" = show ]; then
   echo "StateChangeTimestampMonotonic=$(cat "$dir/changed" 2>/dev/null || echo 999999999999999)"
 fi
 case "$*" in
-  *start*) if [ -e "$dir/refuse" ]; then echo "Failed to start the unit." >&2; exit 1; fi ;;
+  *start*) if [ -e "$dir/refuse" ]; then cat "$dir/refuse" >&2; exit 1; fi ;;
 esac
 """
 

@@ -2,6 +2,7 @@
 
 import re
 
+from gateway_client import setup_fields
 from form_markup import SETTINGS_ORDER, SETUP_ORDER, Children, Page, settings_page, text_of
 
 
@@ -103,3 +104,22 @@ def test_a_checkbox_comes_before_its_label_and_hint(gateway):
         r'<label class="choice" for="f-airplay_on_ethernet">',
         html,
     )
+
+
+def test_the_wifi_password_is_masked_until_its_box_is_ticked(gateway):
+    box = (
+        r'<input type="checkbox" id="show-ap_password">'
+        r'<label class="choice" for="show-ap_password">Show the password</label>'
+        r'<input type="text" id="f-ap_password" name="ap_password" class="secret"[^>]*>'
+    )
+    failed = gateway.post("/setup", setup_fields(country="", ap_password="typed-secret-42")).text
+    for html in (gateway.get().text, failed, settings_page(gateway)):
+        field = re.search(box, html)
+        assert field and " value=" not in field[0]
+        assert "typed-secret-42" not in html
+        password = Page(html).control("ap_password")
+        assert (password["autocomplete"], password["spellcheck"]) == ("off", "false")
+        assert password["autocapitalize"] == "none"
+        assert Page(html).control("page_password")["type"] == "password"
+        # The sheet hides the text while the box before the field isn't ticked.
+        assert ":not(:checked)+label+.secret{-webkit-text-security:disc}" in html

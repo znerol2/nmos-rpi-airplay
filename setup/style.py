@@ -25,12 +25,12 @@ nav{display:flex;flex-wrap:wrap}
 nav a{display:flex;align-items:center;min-height:44px;margin-right:12px}
 nav a:not([aria-current]){text-decoration:none}
 nav form{margin-left:auto}
-nav .secondary{margin:0;padding:0;border:0;background:0;color:var(--accent);font-weight:400}
-a{color:var(--accent)}
+nav .secondary{margin:0;padding:0;border:0;background:0;font-weight:400}
+a,nav .secondary{color:var(--accent)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 code,[name=ssh_key]{font-family:ui-monospace,monospace}
 .hint,.error,.note{margin:4px 0;font-size:14px;line-height:1.4}
-.hint{color:var(--muted)}
+.hint,.list dt,[disabled]+.choice{color:var(--muted)}
 .error,.error-summary{color:var(--fail)}
 .ok{--c:var(--ok)}.sync{--c:var(--accent)}.off{--c:var(--muted)}.warn{--c:var(--warn)}\
 .fail{--c:var(--fail)}
@@ -40,14 +40,14 @@ margin-right:12px;border-radius:50%;background:var(--c)}
 .off .mark{height:.25em;border-radius:0}
 .warn .mark,.note:before{width:0;height:0;border-radius:0;background:0;\
 border:.44em solid transparent;border-top:0;border-bottom:.875em solid var(--warn)}
-.fail .mark{border-radius:0;background:var(--fail)}
+.fail .mark{border-radius:0}
 .ready{display:flex;align-items:baseline;margin:32px 0 4px;font-size:20px}
 .ready strong,.flow g{color:var(--c)}
 .meta{margin:0;line-height:44px}.meta a{margin-left:12px}
 .error-summary a,p>a:only-child,.meta a{display:inline-block;line-height:44px}
 dl{margin:16px 0 0}
 dl div{padding:8px 0}
-.list dt{color:var(--muted);font-size:14px}
+.list dt{font-size:14px}
 dd{margin:0}
 .areas div{display:flex;flex-wrap:wrap;align-items:baseline}.areas dd{flex:1 1 9rem}
 .areas dt{display:flex;align-items:baseline;width:8.5rem;margin-right:8px}
@@ -66,8 +66,8 @@ fieldset{min-width:0;margin:20px 0 0;padding:0;border:0}legend{padding:0}
 margin:10px 0 0;padding:0}
 .choice{margin:0;padding:10px 0 10px 36px;line-height:24px}
 .choice+.hint{padding-left:36px}
-[disabled]+.choice{color:var(--muted)}
-[value=dhcp]:checked~.fixed{display:none}
+:not(:checked)+label+.secret{-webkit-text-security:disc}
+[value=dhcp]:checked~.fixed,.v{display:none}
 input+p{margin-top:8px}[aria-invalid]{border:2px solid var(--fail)}
 .error-summary{margin:24px 0;font-weight:600}
 button,a[class]{display:flex;align-items:center;justify-content:center;min-height:44px;\
@@ -80,7 +80,7 @@ button:active{transform:scale(.97)}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .graph{display:block;width:100%;height:120px}
 .zero{stroke:var(--border)}.scale{stroke:var(--rule)}.data{fill:none;stroke:var(--accent)}
-.flow{max-width:100%;height:auto}.v{display:none}
+.flow{max-width:100%;height:auto}
 @media(max-width:22.4rem){.h{display:none}.v{display:block}}
 """
 SHEET = f":root{{{LIGHT}}}@media(prefers-color-scheme:dark){{:root{{{DARK}}}}}" + RULES.replace(

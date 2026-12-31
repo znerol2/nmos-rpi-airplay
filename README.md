@@ -175,8 +175,8 @@ Attach one card from the image at a time. Two of them have the same ID, so with 
 reader, the gateway doesn't reset, may not load its settings, and asks you to remove one.
 
 To start setup over, use the reset on the settings page, behind its password. Or create an empty
-file named `reset` on the `bootfs` volume, which appears on your computer when you insert the SD
-card, and start the gateway. [Appliance image](docs/appliance-image.md) explains the
+file named `reset`, not `reset.txt`, on the `bootfs` volume, which appears on your computer when you
+insert the SD card, and start the gateway. [Appliance image](docs/appliance-image.md) explains the
 storage, the access point, the accounts, the firewall and the reset, including what to do when
 the data partition is broken.
 

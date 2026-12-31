@@ -59,12 +59,14 @@ def start_is_waiting(changed_us):
     return changed_us < last_start * 10**6
 
 
-def start():
-    """Starts the unit without waiting for it. Returns systemctl's error, or None on success."""
+def start(unit=UNIT):
+    """Starts the unit without waiting for it. Returns systemctl's error, or None on success.
+    A started reboot counts as a waiting apply too, so no change begins before the board goes
+    down."""
     global last_start, last_answer, start_refused
     # The time comes first: a state change after it means the unit took up this start.
     started = now()
-    command = ["systemctl", "--no-block", "start", UNIT]
+    command = ["systemctl", "--no-block", "start", unit]
     result = subprocess.run(command, capture_output=True, text=True)
     start_refused = result.returncode != 0
     if start_refused:

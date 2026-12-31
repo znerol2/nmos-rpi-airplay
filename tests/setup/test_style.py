@@ -10,7 +10,7 @@ from gateway_client import setup_fields
 CLASSES = {
     "ok", "sync", "off", "warn", "fail", "mark", "ready", "meta", "areas", "list", "flow", "h",
     "v", "visually-hidden", "hint", "error", "choice", "fixed", "error-summary", "note",
-    "primary", "danger", "secondary", "graph", "zero", "scale", "data",
+    "primary", "danger", "secondary", "secret", "graph", "zero", "scale", "data",
 }  # fmt: skip
 TOKENS = {"bg", "surface", "fg", "muted", "border", "rule", "accent", "ok", "warn", "fail", "on"}
 # Status files that reach every state class and every kind of line.
@@ -34,14 +34,16 @@ def reachable_views(gateway):
     cookie = gateway.log_in()
     for changes in PROBLEMS:
         gateway.write_status(**changes)
-        for path in ("/", "/?live=1", "/diagnostics", "/diagnostics?live=1"):
+        for path in ("/", "/diagnostics"):
             views.append(gateway.get(path, cookie=cookie).text)
+            views.append(gateway.get(path, cookie=f"{cookie}; live=1").text)
         views.append(gateway.get("/").text)
     os.unlink(gateway.status)
     views.append(gateway.get("/", cookie=cookie).text)
     views.append(gateway.get("/settings", cookie=cookie).text)
     views.append(gateway.post("/save", setup_fields(country="", ip="x"), cookie=cookie).text)
     views.append(gateway.get("/reset", cookie=cookie).text)
+    views.append(gateway.get("/reboot", cookie=cookie).text)
     gateway.set_uptime(2000)
     return views
 

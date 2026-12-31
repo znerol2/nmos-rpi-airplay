@@ -17,7 +17,8 @@ SETTINGS_ORDER = [
 
 
 class Page(HTMLParser):
-    """The controls of a page in order, whether each group is open, and the forms' actions."""
+    """The controls that a form posts, in order, whether each group is open, and the forms'
+    actions."""
 
     def __init__(self, html):
         super().__init__()
@@ -29,7 +30,7 @@ class Page(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if tag in ("input", "select") and attrs.get("type") != "hidden":
+        if tag in ("input", "select") and "name" in attrs and attrs.get("type") != "hidden":
             self.controls.append(attrs)
         elif tag == "details":
             self.is_open = "open" in attrs

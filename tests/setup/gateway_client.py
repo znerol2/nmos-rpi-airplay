@@ -106,10 +106,12 @@ class Gateway:
         """The calls that change something, without those that read the apply state."""
         return [call for call in self.all_calls() if not call.startswith("show")]
 
-    def refuse_starts(self, refuse=True):
+    def refuse_starts(self, error="Failed to start the unit."):
+        """Makes systemctl refuse each start with this error, or no longer, without one."""
         path = os.path.join(self.bin_folder, "refuse")
-        if refuse:
-            open(path, "w").close()
+        if error:
+            with open(path, "w") as f:
+                f.write(error + "\n")
         elif os.path.exists(path):
             os.remove(path)
 

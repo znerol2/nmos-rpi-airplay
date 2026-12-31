@@ -14,7 +14,7 @@ FIRST_INPUT = {"address": "f-address-dhcp"}
 
 PLAIN = {"autocomplete": "off", "spellcheck": "false"}
 ADDRESS_BOX = {"inputmode": "decimal", "maxlength": 15, **PLAIN}
-WIFI_PASSWORD = {"type": "password", "autocomplete": "off", "minlength": 8, "maxlength": 63}
+WIFI_PASSWORD = {"minlength": 8, "maxlength": 63, "autocapitalize": "none", **PLAIN}
 PTP_DOMAIN = {"inputmode": "numeric", "pattern": "[0-9]*", "maxlength": 3, "autocomplete": "off"}
 NEW_PASSWORD = {"type": "password", "autocomplete": "new-password", "minlength": 8}
 

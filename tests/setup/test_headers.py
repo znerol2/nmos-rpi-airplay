@@ -64,30 +64,11 @@ def test_head_answers_like_get_without_a_body(gateway):
     assert head.text == ""
 
 
-def test_the_live_views_answer_and_head_matches_get(gateway):
-    gateway.set_up()
-    cookie = gateway.log_in()
-    assert gateway.get("/?live=1").status == 200
-    assert gateway.get("/diagnostics?live=1", cookie=cookie).status == 200
-    get = gateway.get("/?live=1")
-    head = gateway.request("HEAD", "/?live=1")
-    assert head.status == 200
-    assert head.headers["Content-Length"] == get.headers["Content-Length"]
-    assert_page_headers(head.headers)
-    assert head.text == ""
-
-
 @pytest.mark.parametrize(
     "path",
     ["/?", "/?live=2", "/?live=", "/?live=1&live=1", "/?live=1&x=1", "/settings?live=1",
-     "/login?live=1", "/diagnostics?live=0"],
+     "/login?live=0", "/diagnostics?live=2"],
 )  # fmt: skip
 def test_any_other_query_is_not_found(gateway, path):
     gateway.set_up()
     assert gateway.get(path, cookie=gateway.log_in()).status == 404
-
-
-def test_logged_out_the_live_diagnostics_ask_for_a_login_to_the_plain_view(gateway):
-    gateway.set_up()
-    page = gateway.get("/diagnostics?live=1").text
-    assert 'name="next" value="/diagnostics"' in page

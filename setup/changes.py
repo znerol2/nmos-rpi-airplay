@@ -18,6 +18,12 @@ NOT_APPLIED = (
 )
 SAVED = "The gateway restarts with the new settings, so the audio stops for a moment."
 NO_CHANGE = "These are the settings the gateway already has, so it keeps running."
+REBOOT_UNIT = "aes67-reboot.service"
+REBOOTING = (
+    "The gateway reboots, which takes about a minute. Join the Wi-Fi network again if your phone"
+    " left it, then open this page."
+)
+REPLUG = "Unplug the gateway and plug it back in."
 PASSWORD_CHANGED = "The page password is changed. Log in again with the new one."
 
 
@@ -129,3 +135,12 @@ def reset(server, fields):
         " To set it up again, unplug it, plug it back in, and set it up within 30 minutes."
     )
     return start_apply(text, "Reset")
+
+
+def reboot(server, fields):
+    if is_applying():
+        return 409, BUSY
+    error = apply_state.start(REBOOT_UNIT)
+    if error is not None:
+        return 500, page.message_page("Can't reboot", REPLUG, f"Details: {error}")
+    return 200, page.message_page("Rebooting", REBOOTING)

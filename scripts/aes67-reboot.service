@@ -1,0 +1,8 @@
+[Unit]
+Description=Reboot from the setup page (AES67 gateway)
+
+[Service]
+Type=oneshot
+# The page's reply needs a moment to reach the phone.
+ExecStartPre=/usr/bin/sleep 1
+ExecStart=/usr/bin/systemctl --no-block reboot

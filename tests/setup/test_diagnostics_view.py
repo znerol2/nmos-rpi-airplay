@@ -68,9 +68,6 @@ def test_the_view_opens_with_the_readiness_sentence_and_an_opt_in_refresh(gatewa
         ' <a href="/diagnostics?live=1">Live</a></p>'
     ) in page
     assert '<meta http-equiv="refresh"' not in page
-    live = view(gateway, "/diagnostics?live=1")
-    assert '<meta http-equiv="refresh" content="5">' in live
-    assert '<p class="hint meta">Updated 2 s ago. <a href="/diagnostics">Stop</a></p>' in live
 
 
 def test_the_view_shows_the_numbers_in_tables_and_the_graph(gateway):

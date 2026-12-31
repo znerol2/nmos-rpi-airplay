@@ -39,14 +39,23 @@ class Form:
         invalid = "true" if key in self.errors else None
         return html, {"aria-describedby": " ".join(ids), "aria-invalid": invalid}
 
-    def text(self, key, hint="", label=None, warning=False, **attrs):
-        """An input. A password never goes back into the page."""
+    def text(self, key, hint="", label=None, warning=False, before="", **attrs):
+        """An input, after the html of before. A password never goes back into the page."""
         notes, aria = self.notes(key, hint, warning)
         attrs = {"type": "text", "id": f"f-{key}", "name": key, **attrs, **aria}
-        if attrs["type"] != "password":
+        if attrs["type"] != "password" and attrs.get("class") != "secret":
             attrs["value"] = self.values.get(key)
         name = escape(label or self.labels[key])
-        return f'<label for="f-{key}">{name}</label>{notes}<input{attributes(attrs)}>'
+        return f'<label for="f-{key}">{name}</label>{notes}{before}<input{attributes(attrs)}>'
+
+    def secret(self, key, hint, label=None, **attrs):
+        """A password that the user can show while typing it. The box has no name, so it isn't
+        posted. It comes first, because the sheet can only change what follows a ticked box."""
+        show = (
+            f'<input type="checkbox" id="show-{key}">'
+            f'<label class="choice" for="show-{key}">Show the password</label>'
+        )
+        return self.text(key, hint, label, before=show, **{"class": "secret"}, **attrs)
 
     def select(self, key, options, hint=""):
         """A list to pick from. options holds (value, text) pairs."""

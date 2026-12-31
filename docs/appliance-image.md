@@ -15,7 +15,8 @@ terminal and no login. This page describes what the image holds and how its part
 3. On a phone, join the Wi-Fi network `rpi3-airplay-<id>` or `rpi4-airplay-<id>`. The settings
    page opens by itself. If it doesn't, open `http://10.42.0.1/` or `http://rpi.internal/`.
 4. Fill in the required fields and save: the Wi-Fi country, the Ethernet address (DHCP or a fixed
-   address with its router) and a password for the page.
+   address with its router) and a password for the page. The gateway accepts this first setup only
+   in the 30 minutes after it starts. If you miss them, unplug it and plug it back in.
 
    If you set a Wi-Fi password, the network changes from open to protected, and your phone may not
    rejoin it by itself. In the phone's Wi-Fi settings, choose "Forget this network", then join the
@@ -177,7 +178,8 @@ rule.
 ## How settings reach the gateway
 
 1. The page writes `/var/lib/aes67-setup/settings.json` (mode 0600) and a password file, and starts
-   `aes67-apply.service`. A polkit rule lets `aes67-setup` start that unit and nothing else.
+   `aes67-apply.service`. A polkit rule lets `aes67-setup` start that unit
+   and `aes67-reboot.service`, which reboots the board, and nothing else.
 2. `aes67-apply` runs [`ansible/apply.yml`](../ansible/apply.yml) locally, as root. It reads the
    page's file only as data, checks it with `setup/forms.py check`, and passes values to commands
    as arguments, never through a shell. It skips the run when nothing changed since the last
@@ -231,8 +233,9 @@ driver only for the [Ansible install](../README.md#install-with-ansible).
 
 ## Reset
 
-To reset the gateway, create a file named `reset` on the boot partition (the `bootfs` volume) from a computer, then start
-the gateway. The apply removes the page's settings and password, stops the gateway, removes the
+To reset the gateway, create a file named `reset` on the boot partition (the `bootfs` volume) from a
+computer, then start the gateway. The name has no ending: Windows may hide the `.txt` of a new text
+file, and the gateway ignores `reset.txt`. The apply removes the page's settings and password, stops the gateway, removes the
 NMOS saved state, and only then deletes the file, so a reset that stops halfway runs again at the
 next boot. The gateway starts again as unset: an open network and the setup form, with its
 30-minute window. The SSH host key stays, so clients still know the board. The settings page has a

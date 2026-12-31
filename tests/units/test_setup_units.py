@@ -21,6 +21,8 @@ import auth
 import store
 
 APPLY = "[Service]\nExecStart=/bin/sleep infinity\n"
+# Stands in for the reboot itself. The empty line clears the unit's own command.
+NO_REBOOT = "[Service]\nExecStart=\nExecStart=/bin/touch /run/aes67-rebooted\n"
 STATE = "/var/lib/aes67-setup"
 PAGE_PASSWORD = "page-secret-42"
 # A phone logs in and saves, as a browser does.
@@ -50,10 +52,12 @@ def install_setup():
     if run("id", "aes67-setup").returncode:
         run("useradd", "-r", "-U", "-s", "/usr/sbin/nologin", "aes67-setup")
     shutil.copytree(f"{REPO}/setup", f"{RELEASE}/setup", dirs_exist_ok=True)
-    for name in ("aes67-setup.socket", "aes67-setup.service"):
+    for name in ("aes67-setup.socket", "aes67-setup.service", "aes67-reboot.service"):
         shutil.copy(f"{REPO}/scripts/{name}", "/etc/systemd/system/")
     shutil.copy(f"{REPO}/scripts/aes67-setup.rules", "/etc/polkit-1/rules.d/50-aes67-setup.rules")
     write("/etc/systemd/system/aes67-apply.service", APPLY, 0o644)
+    os.makedirs("/etc/systemd/system/aes67-reboot.service.d", exist_ok=True)
+    write("/etc/systemd/system/aes67-reboot.service.d/test.conf", NO_REBOOT, 0o644)
     # In a container, systemd follows devices only when udev ran as it started, which it doesn't
     # at boot. A re-execution starts it over with udev running.
     systemctl("daemon-reexec")
@@ -151,15 +155,24 @@ def test_the_page_user_may_start_the_apply(setup_units):
     assert show("aes67-apply.service", "ActiveState") == "active"
 
 
+def test_the_page_user_may_start_the_reboot(setup_units):
+    result = as_page_user("systemctl", "--no-ask-password", "start", "aes67-reboot.service")
+    assert result.returncode == 0, result.stderr
+    assert os.path.exists("/run/aes67-rebooted")
+    os.remove("/run/aes67-rebooted")
+
+
 @pytest.mark.parametrize(
     "command",
     [
         ["systemctl", "--no-ask-password", "stop", "aes67-apply.service"],
         ["systemctl", "--no-ask-password", "restart", "aes67-apply.service"],
         ["systemctl", "--no-ask-password", "start", "aes67-gateway.service"],
+        ["systemctl", "--no-ask-password", "stop", "aes67-reboot.service"],
+        ["systemctl", "--no-ask-password", "start", "reboot.target"],
         ["systemd-run", "--no-ask-password", "--unit", "aes67-apply-2", "/bin/true"],
     ],
-    ids=["stop", "restart", "other-unit", "transient-unit"],
+    ids=["stop", "restart", "other-unit", "stop-reboot", "reboot-target", "transient-unit"],
 )
 def test_the_page_user_may_do_nothing_else(setup_units, command):
     systemctl("start", "aes67-apply.service")

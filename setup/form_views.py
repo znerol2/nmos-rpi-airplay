@@ -18,7 +18,7 @@ from form_parts import (
     names,
     ssh_key,
 )
-from page import paragraph, render
+from page import note, paragraph, render
 
 PLAIN_HTTP_NOTE = "Plain HTTP: anyone in range can read what you type here, passwords included."
 OPEN_NETWORK_NOTE = (
@@ -42,6 +42,7 @@ APPLY_STATES = {
     "applying": "The gateway is applying the last change. You can save again once it ends.",
     "failed": "The last change failed to apply. Check the values and save again.",
 }
+CANCEL = '<a class="secondary" href="/settings">Cancel</a>'
 STILL_APPLYING = "The gateway is still applying the last change. Save again in a minute."
 
 
@@ -52,7 +53,7 @@ def setup_fields(f):
         required=True,
         **NEW_PASSWORD,
     )
-    wifi_password = f.text(
+    wifi_password = f.secret(
         "ap_password",
         OPEN_NETWORK_NOTE,
         "Wi-Fi password (optional)",
@@ -88,11 +89,11 @@ def wifi_fields(f, has_wifi_password):
     """The Wi-Fi password and its options. The page has no scripts, so the internet option is
     disabled, not hidden, while the gateway has no password to protect the network with."""
     if has_wifi_password:
-        password = f.text("ap_password", KEEP_PASSWORD, **WIFI_PASSWORD)
+        password = f.secret("ap_password", KEEP_PASSWORD, **WIFI_PASSWORD)
         password += f.checkbox("ap_open", OPEN_NETWORK_HINT, "Open network")
         internet_hint = INTERNET_HINT
     else:
-        password = f.text("ap_password", OPEN_NETWORK_NOTE, warning=True, **WIFI_PASSWORD)
+        password = f.secret("ap_password", OPEN_NETWORK_NOTE, warning=True, **WIFI_PASSWORD)
         internet_hint = INTERNET_NEEDS_PASSWORD
     internet = f.checkbox("internet", internet_hint, disabled=not has_wifi_password)
     return country(f) + password + internet
@@ -106,7 +107,12 @@ def settings_fields(f, has_wifi_password):
     page_password = f.text(
         "page_password", "Empty keeps the current one. At least 8 characters.", **NEW_PASSWORD
     )
-    maintenance = ssh_key(f) + page_password + '<p><a href="/reset">Reset the gateway…</a></p>'
+    maintenance = (
+        ssh_key(f)
+        + page_password
+        + '<p><a href="/reboot">Reboot the gateway…</a></p>'
+        + '<p><a href="/reset">Reset the gateway…</a></p>'
+    )
     return (
         group("Wi-Fi", wifi_fields(f, has_wifi_password))
         + group("Ethernet", ethernet_address(f) + airplay_on_ethernet(f))
@@ -131,13 +137,21 @@ def settings_page(values, apply_state, has_wifi_password, errors=None, summary="
     return render("Settings", body, "/settings", error=failed, hide_heading=True)
 
 
+def reboot_page(warning):
+    text = (
+        "The gateway is off for about a minute, and the audio stops. Your phone may have to join"
+        " the Wi-Fi network again."
+    )
+    body = paragraph(text) + note(warning) + form("/reboot", "", "Reboot the gateway") + CANCEL
+    return render("Reboot the gateway", body, "/reboot")
+
+
 def reset_page():
     text = (
         "Reset removes every setting and the page password. The gateway then restarts on the open"
         f" Wi-Fi network {socket.gethostname()}, and needs setting up again."
     )
-    cancel = '<a class="secondary" href="/settings">Cancel</a>'
-    body = paragraph(text) + form("/reset", "", "Reset the gateway", style="danger") + cancel
+    body = paragraph(text) + form("/reset", "", "Reset the gateway", style="danger") + CANCEL
     return render("Reset the gateway", body, "/reset")
 
 

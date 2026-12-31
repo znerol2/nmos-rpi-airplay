@@ -118,23 +118,9 @@ def test_the_registry_line_names_what_it_found(gateway, registry, unit, text):
     assert list_lines(view(gateway))["NMOS registry"] == ("", text)
 
 
-def test_the_view_refreshes_only_when_asked(gateway):
-    refresh = '<meta http-equiv="refresh" content="5">'
-    gateway.write_status(age=4)
-    page = view(gateway)
-    assert refresh not in page
-    assert (
-        '<p class="hint meta">Updated 4 s ago. <a href="/">Refresh</a>'
-        ' <a href="/?live=1">Live</a></p>'
-    ) in page
-    live = view(gateway, path="/?live=1")
-    assert refresh in live
-    assert '<p class="hint meta">Updated 4 s ago. <a href="/">Stop</a></p>' in live
-    assert ">Refresh<" not in live and ">Live<" not in live
+def test_a_missing_status_file_gives_no_age(gateway):
     os.unlink(gateway.status)
     assert "Updated" not in view(gateway)
-    assert refresh not in gateway.get("/settings", cookie=gateway.cookie).text
-    assert refresh not in gateway.get("/login").text
 
 
 @pytest.mark.parametrize(

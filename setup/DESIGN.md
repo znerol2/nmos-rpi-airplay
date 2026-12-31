@@ -102,7 +102,7 @@ One system font stack, no web fonts, tabular figures throughout.
 | Mark | `span.mark`, `aria-hidden` | CSS only: circle, ring, dash, triangle, square. 0.875 em. |
 | Detail list | `dl.list`: label above value | Label 14 px `--muted`; value 16 px `--fg`. |
 | Disclosure | `details > summary` | Named for its contents ("Names and addresses"), never "More". Open when it holds a problem (DG-7). |
-| Form field | `label`, `p.hint`, `p.error`, `input` | Ids `f-`, `h-`, `e-` (U-15). Error: 2 px `--fail` edge and `aria-invalid`. |
+| Form field | `label`, `p.hint`, `p.error`, `input` | Ids `f-`, `h-`, `e-` (U-15). Error: 2 px `--fail` edge and `aria-invalid`. `input.secret` masks its text while the box just before it isn't ticked. |
 | Choice | `input` then `label.choice` | The input comes first, so CSS can react to `:checked`. 44 px row. |
 | Error summary | `div.error-summary[role=alert]` | Square mark, the T-13 text, then a link to each field. No box. |
 | Note | `p.note` | Warning text in `--fg` after a triangle. No box, no tint. |

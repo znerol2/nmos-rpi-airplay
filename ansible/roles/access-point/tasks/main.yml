@@ -72,9 +72,9 @@
     dest: "/etc/systemd/system/{{ item }}"
     remote_src: true
     mode: "0644"
-  loop: [aes67-setup.socket, aes67-setup.service]
+  loop: [aes67-setup.socket, aes67-setup.service, aes67-reboot.service]
 
-- name: Let the setup page start the apply
+- name: Let the setup page start the apply and a reboot
   ansible.builtin.copy:
     src: "{{ aes67_home }}/current/scripts/aes67-setup.rules"
     dest: /etc/polkit-1/rules.d/50-aes67-setup.rules

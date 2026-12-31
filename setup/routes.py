@@ -12,10 +12,13 @@ import diagnostics_views
 import form_views
 import page
 import status_views
+import storage
 import store
 from guard import answers_unreadable
 from login_routes import (
+    COOKIE_FLAGS,
     SELF_REFRESHING,
+    cookie_value,
     is_logged_in,
     log_in,
     log_out,
@@ -23,7 +26,8 @@ from login_routes import (
     login_first,
 )
 
-LIVE_QUERY = "live=1"
+# The queries of the links Live and Stop, and the cookie that each one sets.
+LIVE_COOKIES = {"live=1": "live=1", "live=0": "live=; Max-Age=0"}
 
 
 @answers_unreadable
@@ -65,6 +69,11 @@ def settings_view(folder):
     return form_views.settings_page(values, apply_state.state(), has_wifi_password)
 
 
+def reboot(request):
+    warning = storage.reboot_warning()
+    return login_first(request, "/reboot") or (200, form_views.reboot_page(warning))
+
+
 def reset(request):
     return login_first(request, "/reset") or (200, form_views.reset_page())
 
@@ -87,15 +96,22 @@ def change(post, next_path=None):
 
 
 def is_live(request):
-    return request.path.partition("?")[2] == LIVE_QUERY
+    return cookie_value(request, "live") == "1"
+
+
+def switch_live(request):
+    """Remembers the choice in a cookie, so that it lasts from view to view."""
+    path, _, query = request.path.partition("?")
+    cookie = f"{LIVE_COOKIES[query]}; {COOKIE_FLAGS}"
+    return 303, "", {"Location": path, "Set-Cookie": cookie}
 
 
 def route_for(table, path):
     """The handler for a path, or None. Only the self-refreshing views take a query, and only
-    live=1 exactly: "/?", "/?live=" and "/?live=1&x=1" are not found."""
+    live=1 or live=0 exactly: "/?", "/?live=" and "/?live=1&x=1" are not found."""
     path, has_query, query = path.partition("?")
-    if has_query and (path not in SELF_REFRESHING or query != LIVE_QUERY):
-        return None
+    if has_query:
+        return switch_live if path in SELF_REFRESHING and query in LIVE_COOKIES else None
     return table.get(path)
 
 
@@ -103,6 +119,7 @@ GET = {
     "/": home,
     "/diagnostics": diagnostics,
     "/settings": settings,
+    "/reboot": reboot,
     "/reset": reset,
     "/login": login,
 }
@@ -111,5 +128,6 @@ POST = {
     "/login": log_in,
     "/logout": log_out,
     "/save": change(changes.save, "/settings"),
+    "/reboot": change(changes.reboot, "/reboot"),
     "/reset": change(changes.reset, "/reset"),
 }

@@ -17,10 +17,16 @@ import sys
 # characters can quote, escape or expand something.
 REFUSED = set('"\\{}$`')
 REQUIRED = ("country", "address")
-SSH_KEY_TYPES = set(
-    "ssh-ed25519 ssh-rsa ecdsa-sha2-nistp256 ecdsa-sha2-nistp384 ecdsa-sha2-nistp521"
-    " sk-ssh-ed25519@openssh.com sk-ecdsa-sha2-nistp256@openssh.com".split()
-)
+# Each type of SSH key, and how many fields its key holds, the type's own name included.
+SSH_KEY_TYPES = {
+    "ssh-ed25519": 2,
+    "ssh-rsa": 3,
+    "ecdsa-sha2-nistp256": 3,
+    "ecdsa-sha2-nistp384": 3,
+    "ecdsa-sha2-nistp521": 3,
+    "sk-ssh-ed25519@openssh.com": 3,
+    "sk-ecdsa-sha2-nistp256@openssh.com": 4,
+}
 IPV4_EXAMPLES = {"ip": "192.0.2.10", "router": "192.0.2.1"}
 NEEDS_WIFI_PASSWORD = "needs a Wi-Fi password."
 
@@ -109,10 +115,24 @@ def check_ssh_key(value):
     # binascii.Error for bad base64, and a plain ValueError for a character outside ASCII.
     except ValueError:
         raise Invalid("holds a key that isn't base64.") from None
-    # The key blob starts with its own type, as a length and a name.
-    name_length = int.from_bytes(blob[:4], "big")
-    if blob[4 : 4 + name_length] != parts[0].encode():
+    name, *fields = ssh_key_fields(blob)
+    if name != parts[0].encode():
         raise Invalid(f"holds a key that isn't {parts[0]}.")
+    is_whole = all(fields) and len(fields) + 1 == SSH_KEY_TYPES[parts[0]]
+    if not is_whole or ("ed25519" in parts[0] and len(fields[0]) != 32):
+        raise Invalid("holds a key that isn't complete.")
+
+
+def ssh_key_fields(blob):
+    """The fields of a key, each stored after its length in 4 bytes. A field that ends early
+    comes back empty."""
+    fields = []
+    while blob or not fields:
+        length = int.from_bytes(blob[:4], "big")
+        field = blob[4 : 4 + length]
+        fields.append(field if len(field) == length else b"")
+        blob = blob[4 + length :]
+    return fields
 
 
 def check_ptp_domain(value):

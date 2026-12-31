@@ -38,7 +38,7 @@ def meta_line(path, age, live):
     """How old the status is, and the links that refresh it once or every 5 seconds."""
     updated = f"Updated {int(age)} s ago. " if age is not None and age >= 0 else ""
     if live:
-        return f'<p class="hint meta">{updated}<a href="{path}">Stop</a></p>'
+        return f'<p class="hint meta">{updated}<a href="{path}?live=0">Stop</a></p>'
     links = f'<a href="{path}">Refresh</a> <a href="{path}?live=1">Live</a>'
     return f'<p class="hint meta">{updated}{links}</p>'
 

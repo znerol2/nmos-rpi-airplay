@@ -8,9 +8,9 @@ from guard import answers_unreadable
 GO_HOME = 303, "", {"Location": "/"}
 COOKIE_FLAGS = "HttpOnly; SameSite=Strict; Path=/"
 # The only pages a login may return to. Any other target could send the browser to another site.
-OWN_PATHS = {"/", "/diagnostics", "/settings", "/reset"}
+OWN_PATHS = {"/", "/diagnostics", "/settings", "/reboot", "/reset"}
 # These views reload themselves in live mode, so their loads don't keep a session alive. They are
-# also the only paths that take a query, and only with this query.
+# also the only paths that take a query: live=1 or live=0.
 SELF_REFRESHING = {"/", "/diagnostics"}
 
 
@@ -59,20 +59,20 @@ def is_logged_in(request):
     server = request.server
     if not store.is_set_up(server.folder):
         return False
-    counts_as_use = path_of(request) not in SELF_REFRESHING
+    counts_as_use = request.path not in SELF_REFRESHING
     return server.sessions.is_valid(session_token(request), counts_as_use)
 
 
-def path_of(request):
-    return request.path.partition("?")[0]
-
-
 def session_token(request):
-    """Looks for the session cookie by hand: cookies that other devices set for this address
-    may not parse, and they don't matter here."""
-    token = ""
+    return cookie_value(request, "session")
+
+
+def cookie_value(request, wanted):
+    """Looks for a cookie by hand: cookies that other devices set for this address may not parse,
+    and they don't matter here."""
+    found = ""
     for cookie in request.headers.get("Cookie", "").split(";"):
         name, _, value = cookie.strip().partition("=")
-        if name == "session":
-            token = value
-    return token
+        if name == wanted:
+            found = value
+    return found

@@ -15,6 +15,7 @@ REFUSED = (
     " boot partition, then plug the gateway back in. The reset waits until the storage works, or"
     " formats the storage if it's broken."
 )
+FORGETS = "The gateway may forget its settings and the page password when it reboots."
 TWINS = "Two cards with the same ID are attached, so "
 REMOVE_ONE = " Unplug the gateway, remove one card, then plug it back in."
 TWINS_NOTE = TWINS + "the gateway may not keep its settings and doesn't reset." + REMOVE_ONE
@@ -57,3 +58,8 @@ def reset_refusal():
     if kind is None:
         return ""
     return TWINS_REFUSED if kind == b"twins" else REFUSED
+
+
+def reboot_warning():
+    """What a reboot may lose while the flag is set, or ""."""
+    return "" if flag_kind() is None else FORGETS
