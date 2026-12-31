@@ -62,19 +62,38 @@ def python_files():
         yield from (os.path.join(folder, n) for n in names if n.endswith(".py"))
 
 
-def defined_twice(path):
-    with open(path) as f:
-        tree = ast.parse(f.read())
-    seen, twice = set(), []
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            if node.name in seen:
-                twice.append(f"{os.path.relpath(path, REPO)}:{node.lineno} {node.name}")
-            seen.add(node.name)
-    return twice
+DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+
+def defined_twice(source):
+    """The line and name of each function or class whose module, class or function already has one
+    of that name."""
+    for scope in ast.walk(ast.parse(source)):
+        if not isinstance(scope, (ast.Module, *DEFINITIONS)):
+            continue
+        seen = set()
+        for node in scope.body:
+            if isinstance(node, DEFINITIONS):
+                if node.name in seen:
+                    yield f"{node.lineno} {node.name}"
+                seen.add(node.name)
+
+
+def test_the_duplicate_check_looks_into_classes_and_functions():
+    module = "def a(): pass\ndef a(): pass\n"
+    method = "class C:\n def m(self): pass\n def m(self): pass\n"
+    inner = "def f():\n def g(): pass\n def g(): pass\n"
+    assert list(defined_twice(module)) == ["2 a"]
+    assert list(defined_twice(method)) == ["3 m"]
+    assert list(defined_twice(inner)) == ["3 g"]
+    assert list(defined_twice("class C:\n def a(self): pass\ndef a(): pass\n")) == []
 
 
 def test_no_module_defines_a_function_or_class_twice():
     paths = list(python_files())
     assert len(paths) > 50
-    assert [name for path in paths for name in defined_twice(path)] == []
+    found = []
+    for path in paths:
+        with open(path) as f:
+            found += [f"{os.path.relpath(path, REPO)}:{name}" for name in defined_twice(f.read())]
+    assert found == []

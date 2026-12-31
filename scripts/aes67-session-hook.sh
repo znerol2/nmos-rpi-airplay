@@ -16,6 +16,7 @@ INST=${INST:-gateway-audio}
 . "$HERE/aes67-pw-env.sh"
 PWDEBUG=1
 export PWDEBUG
+# Unquoted: pw_env prints NAME=VALUE words with no spaces in them, and export takes each one.
 export $(pw_env "$INST")
 pwl() { timeout 10 "$ROOT/usr/bin/pw-link" "$@" 2>/dev/null; }
 route() { RUN=env S=$S sh "$HERE/aes67-route.sh" reapply; }

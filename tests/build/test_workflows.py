@@ -85,13 +85,37 @@ def test_the_release_stops_early_and_clearly_without_a_build_image_file(tmp_path
     assert "then tag." in result.stdout
 
 
+def pull_problems(job):
+    """What keeps the job from pulling its private build image: each step that runs the image needs
+    a login with the job's token before it."""
+    if job.get("permissions", {}).get("packages") != "read":
+        yield "no packages: read"
+    logged_in = False
+    for step in job["steps"]:
+        run = step.get("run", "")
+        if run.startswith('echo "$GH_TOKEN" | docker login ghcr.io ') and "--password-stdin" in run:
+            logged_in = step.get("env", {}).get("GH_TOKEN") == "${{ github.token }}"
+        if "docker run" in run and not logged_in:
+            yield f"{step['name']}: no login before it"
+
+
 def test_the_release_build_logs_in_before_it_pulls_its_build_image():
-    # A package that the build-image workflow publishes starts private, so the pull needs the
-    # job's token.
+    # A package that the build-image workflow publishes starts private.
     job = load(os.path.join(WORKFLOWS, "release.yml"))["jobs"]["build"]
-    assert job["permissions"].get("packages") == "read"
-    runs = [step.get("run", "") for step in job["steps"]]
-    login = next(i for i, run in enumerate(runs) if "docker login ghcr.io" in run)
-    assert "--password-stdin" in runs[login]
-    pull = next(i for i, run in enumerate(runs) if '"$image"' in run)
-    assert login < pull
+    assert list(pull_problems(job)) == []
+
+
+@pytest.mark.parametrize("fault", ["no token", "other input", "login last", "no permission"])
+def test_a_build_that_cant_pull_its_image_is_found(fault):
+    job = load(os.path.join(WORKFLOWS, "release.yml"))["jobs"]["build"]
+    login = next(s for s in job["steps"] if "docker login" in s.get("run", ""))
+    if fault == "no token":
+        del login["env"]
+    elif fault == "other input":
+        login["run"] = login["run"].replace("$GH_TOKEN", "")
+    elif fault == "login last":
+        job["steps"].remove(login)
+        job["steps"].append(login)
+    else:
+        del job["permissions"]["packages"]
+    assert list(pull_problems(job)) != []

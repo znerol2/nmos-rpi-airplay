@@ -100,4 +100,5 @@ def test_the_namespace_starts_only_after_an_apply_that_succeeded(apply, fails):
 def test_only_root_can_read_the_apply_stamp(apply):
     # The stamp is a hash of the page's file, and that file holds the Wi-Fi password.
     assert run_apply().returncode == 0
-    assert os.stat(STATE).st_mode & 0o077 == 0
+    info = os.stat(STATE)
+    assert (info.st_uid, info.st_gid, info.st_mode & 0o7777) == (0, 0, 0o700)

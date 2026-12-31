@@ -1,25 +1,18 @@
-/* The once-a-second status line and the summary at exit.
- *
- * The adapter reads the status lines (RX_REPORT in nmos/adapter.py): change both together. Counters:
- *   pkts       packets received
- *   lost       packets given up on: holes written into the audio as silence of the same length
- *   reorder    holes that a late packet filled in time: the packets behind it were held and put
- *              back in order, so the audio has no hole
- *   late       packets that arrived after the receiver gave up on them, and repeated packets;
- *              dropped
- *   dup        a sender restart or a jump in the sequence number
- *   bad        packets that are not RTP, or of the wrong size
- *   src_drop, pt_drop  packets from another sender, or of another payload type
- *   ssrc_change  packets whose SSRC differs from the packet before
- *   wakes      wake-ups; batch = packets per drain (mean and max); calls = recvmmsg calls
- *   lateN      wake-ups later than the due time by more than N microseconds (timer mode only)
- *   out_B, out_drop_B  bytes written to the pipe, and bytes dropped because it was full
- *   cpu        user plus system time as a percentage of one core; vcs, ics = voluntary and
- *              involuntary context switches
- *   svc_max_us the longest gap between two drains, in microseconds
+/* The once-a-second status line and the summary at exit. The adapter reads the status lines
+ * (RX_REPORT in nmos/adapter.py): change both together. Counters:
+ *   pkts, bad       packets received; not RTP or of the wrong size
+ *   lost            packets given up on, played as silence of the same length
+ *   reorder, late   holes that a late packet filled in time; packets that came too late, or twice
+ *   dup             sender restarts and jumps in the sequence number
+ *   src_drop, pt_drop, ssrc_change  another sender, another payload type, a new SSRC
+ *   wakes, batch, calls  wake-ups; packets per drain (mean and max); recvmmsg calls
+ *   lateN           wake-ups more than N microseconds late (timer mode only)
+ *   out_B, out_drop_B  bytes written to the pipe; bytes dropped because it was full
+ *   cpu, vcs, ics   percentage of one core; voluntary and involuntary context switches
+ *   svc_max_us      the longest gap between two drains, in microseconds
  * With a PipeWire stream, a second line adds the ring: fill_ms (now), fill_min_ms and fill_max_ms
- * (since start), corr_ppm (rate correction), under, slip, over, resync, and the graph cycle and
- * the fill before each read (cyc_*, pre_*; they cover the last second).
+ * (since start), corr_ppm (rate correction), under, slip, over, resync, and the last second's graph
+ * cycle and fill before each read (cyc_*, pre_*).
  */
 #ifndef RTP_RX_REPORT_H
 #define RTP_RX_REPORT_H
